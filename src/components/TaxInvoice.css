@@ -234,6 +234,8 @@
 }
 
 .tax-invoice .inv-words {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 8px 10px;
@@ -450,17 +452,16 @@
   font-size: 9px;
 }
 
-/* ---------- Payment status block (Purchase Invoice) ---------- */
+/* ---------- Payment status block (Purchase Invoice) — nested in .inv-words, below the words/address ---------- */
 .tax-invoice .inv-payment-status {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 7px 10px;
-  background: var(--tint);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
 }
 
 .tax-invoice .inv-payment-status .tag {

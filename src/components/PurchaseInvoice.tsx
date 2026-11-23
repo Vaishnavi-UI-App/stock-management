@@ -302,6 +302,12 @@ export const PurchaseInvoice = forwardRef<HTMLDivElement, PurchaseInvoiceProps>(
               </a>
             </div>
           )}
+          <div className="inv-payment-status">
+            <span style={{ fontSize: '9.5px', color: 'var(--mute)' }}>Payment Status</span>
+            <span className="tag" style={{ background: paymentTagColors.bg, color: paymentTagColors.fg }}>
+              {order.paymentStatus === 'paid' ? 'Fully Paid' : order.paymentStatus === 'partial' ? 'Partial Payment' : 'Unpaid'}
+            </span>
+          </div>
         </div>
         <div className="inv-sum">
           <div><span>Taxable Value</span><b>₹{totalTaxableValue.toFixed(2)}</b></div>
@@ -314,13 +320,6 @@ export const PurchaseInvoice = forwardRef<HTMLDivElement, PurchaseInvoiceProps>(
             <b>₹{balance.toLocaleString()}</b>
           </div>
         </div>
-      </div>
-
-      <div className="inv-payment-status">
-        <span style={{ fontSize: '9.5px', color: 'var(--mute)' }}>Payment Status</span>
-        <span className="tag" style={{ background: paymentTagColors.bg, color: paymentTagColors.fg }}>
-          {order.paymentStatus === 'paid' ? 'Fully Paid' : order.paymentStatus === 'partial' ? 'Partial Payment' : 'Unpaid'}
-        </span>
       </div>
 
       <p className="inv-rate-note">* Rate is inclusive of GST. Total quantity: {totalQty}.</p>
