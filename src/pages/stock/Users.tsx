@@ -74,8 +74,10 @@ export function Users() {
   const selectedRole = roles.find(r => r.id === formData.roleId);
   // Who this user could report to: everyone except themselves and anyone
   // who already reports to them (single-level hierarchy — no manager loops).
+  // When creating a brand new user, editingUser is null, so there's no self
+  // to exclude — every active user is a valid candidate.
   const possibleManagers = users.filter(
-    (u) => u.id !== editingUser && u.managerId !== editingUser && u.isActive !== false
+    (u) => u.isActive !== false && (!editingUser || (u.id !== editingUser && u.managerId !== editingUser))
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, field: string) => {
