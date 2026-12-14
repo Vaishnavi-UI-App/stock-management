@@ -265,6 +265,19 @@ export const useStore = create<AppState>()(
               get().fetchBranchStock(user.branchId),
               get().fetchSales({ branchId: user.branchId }),
             ]);
+          } else if (user?.dataScope === 'own_team') {
+            // own_team: a manager's "team" — the server already scopes
+            // /api/users and /api/sales to the caller's own_team Data Scope
+            // (self + direct reports), so these come back pre-filtered.
+            // salesmanStock has no team-aware endpoint yet, so it's fetched
+            // in full and filtered client-side in Dashboard against the
+            // (already team-scoped) users list.
+            await Promise.all([
+              get().fetchUsers(),
+              get().fetchProducts(),
+              get().fetchSalesmanStock(),
+              get().fetchSales(),
+            ]);
           } else {
             // 'all' (or unset) — full dataset
             await Promise.all([

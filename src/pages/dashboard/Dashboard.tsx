@@ -147,6 +147,52 @@ export function Dashboard() {
       ];
     }
 
+    if (dataScope === 'own_team') {
+      // users is already scoped server-side to "me + my direct reports" for
+      // an own_team manager, and so is sales — no extra filtering needed.
+      const teamSize = Math.max(0, users.length - 1); // exclude self
+      const teamStock = salesmanStock.filter(ss => users.some(u => u.id === ss.salesmanId));
+      const totalStockItems = teamStock.reduce((sum, ss) => sum + ss.quantity, 0);
+      const totalSalesAmount = sales.reduce((sum, s) => sum + s.finalAmount, 0);
+      const thisMonthSales = sales.filter(s => {
+        const saleDate = new Date(s.saleDate);
+        const now = new Date();
+        return saleDate.getMonth() === now.getMonth() && saleDate.getFullYear() === now.getFullYear();
+      });
+      const thisMonthAmount = thisMonthSales.reduce((sum, s) => sum + s.finalAmount, 0);
+
+      return [
+        {
+          label: 'Team Members',
+          value: teamSize,
+          icon: Users,
+          color: '#22c55e',
+          bgColor: 'rgba(34, 197, 94, 0.1)',
+        },
+        {
+          label: 'Team Stock Items',
+          value: totalStockItems,
+          icon: Package,
+          color: '#8b5cf6',
+          bgColor: 'rgba(139, 92, 246, 0.1)',
+        },
+        {
+          label: 'Team Sales',
+          value: `₹${totalSalesAmount.toLocaleString()}`,
+          icon: IndianRupee,
+          color: '#06b6d4',
+          bgColor: 'rgba(6, 182, 212, 0.1)',
+        },
+        {
+          label: 'This Month',
+          value: `₹${thisMonthAmount.toLocaleString()}`,
+          icon: TrendingUp,
+          color: '#ec4899',
+          bgColor: 'rgba(236, 72, 153, 0.1)',
+        },
+      ];
+    }
+
     if (dataScope === 'own_records') {
       const myStock = salesmanStock.filter(ss => ss.salesmanId === currentUser?.id);
       const totalItems = myStock.reduce((sum, ss) => sum + ss.quantity, 0);
@@ -354,6 +400,44 @@ export function Dashboard() {
                 <p>{t.noProductsWithYou}. {t.takeProductsFromBranch}.</p>
               </div>
             )}
+          </div>
+        )}
+
+        {dataScope === 'own_team' && (
+          <div className="card low-stock">
+            <div className="card-header">
+              <h3>Team Stock</h3>
+              <Package size={20} />
+            </div>
+            {(() => {
+              const teamStock = salesmanStock.filter(ss => users.some(u => u.id === ss.salesmanId));
+              const byProduct = new Map<string, number>();
+              for (const ss of teamStock) {
+                byProduct.set(ss.productId, (byProduct.get(ss.productId) || 0) + ss.quantity);
+              }
+              const rows = Array.from(byProduct.entries())
+                .map(([productId, quantity]) => ({ product: getProductById(productId), quantity }))
+                .filter(row => row.product);
+              return rows.length > 0 ? (
+                <div className="stock-list">
+                  {rows.map((row) => (
+                    <div className="stock-item" key={row.product!.id}>
+                      <div className="stock-info">
+                        <span className="stock-name">{row.product!.name}</span>
+                        <span className="stock-location">Held across team</span>
+                      </div>
+                      <div className="stock-qty">
+                        {row.quantity} {row.product!.unit}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="empty-state">
+                  <p>No stock currently held by your team.</p>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
