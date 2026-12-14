@@ -4,7 +4,7 @@ import {
   AlertTriangle, CheckSquare, Square
 } from 'lucide-react';
 import { rolesApi } from '../../services/api';
-import { MODULE_KEYS, MODULE_LABELS } from '../../constants/modules';
+import { MODULE_KEYS, MODULE_LABELS, MODULE_HINTS } from '../../constants/modules';
 import type { Role, PermissionsMap, DataScope, User, PermissionAction } from '../../types';
 import './Stock.css';
 
@@ -486,9 +486,16 @@ export function Roles() {
                           return (
                             <tr key={key} className={someOn ? 'permission-row-active' : undefined}>
                               <td>
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontWeight: 500 }}>
-                                  <input type="checkbox" className="styled-checkbox" checked={allOn} onChange={() => toggleRow(key)} />
-                                  {MODULE_LABELS[key] || key}
+                                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer', fontWeight: 500 }}>
+                                  <input type="checkbox" className="styled-checkbox" style={{ marginTop: '2px' }} checked={allOn} onChange={() => toggleRow(key)} />
+                                  <span>
+                                    {MODULE_LABELS[key] || key}
+                                    {MODULE_HINTS[key] && (
+                                      <div style={{ fontWeight: 400, fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
+                                        {MODULE_HINTS[key]}
+                                      </div>
+                                    )}
+                                  </span>
                                 </label>
                               </td>
                               {ACTIONS.map(action => (

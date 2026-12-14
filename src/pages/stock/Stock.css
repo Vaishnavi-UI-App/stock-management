@@ -452,8 +452,10 @@ textarea.form-input {
 }
 
 .permission-matrix {
-  max-height: 360px;
-  overflow-y: auto;
+  /* No inner scroll/max-height here — every module should be visible while
+     configuring a role so nothing gets left on/off by accident (e.g. a
+     salesman role silently keeping "Orders" view enabled because that row
+     was scrolled out of sight). The modal itself scrolls instead. */
   border: 1px solid var(--gray-200);
   border-radius: var(--radius);
 }
@@ -462,6 +464,7 @@ textarea.form-input {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--white);
 }
 
 .permission-row-active {
