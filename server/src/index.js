@@ -1121,10 +1121,20 @@ app.put('/api/branch-stock', authMiddleware, requirePermission('branchStock', 'e
 // ==================== SALESMAN STOCK ROUTES ====================
 
 // Get salesman stock
-app.get('/api/salesman-stock', authMiddleware, requirePermission('salesmanStock', 'view'), async (req, res) => {
+// Self-service endpoint: viewing your OWN held stock needs no permission —
+// same treatment as "My Orders" — so a salesman's dashboard/stock views
+// never 403 just because their role wasn't explicitly granted salesmanStock
+// view. Seeing another salesman's stock still requires that permission.
+app.get('/api/salesman-stock', authMiddleware, async (req, res) => {
   try {
     const { salesmanId } = req.query;
-    const where = salesmanId ? { salesmanId } : {};
+    const canViewAll = !!req.user.roleRef?.permissions?.salesmanStock?.view;
+    let where;
+    if (!canViewAll) {
+      where = { salesmanId: req.user.id };
+    } else {
+      where = salesmanId ? { salesmanId } : {};
+    }
 
     const stock = await prisma.salesmanStock.findMany({
       where,
