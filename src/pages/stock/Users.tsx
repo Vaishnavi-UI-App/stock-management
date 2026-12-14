@@ -31,6 +31,7 @@ export function Users() {
     phone: '',
     roleId: '',
     branchId: '',
+    managerId: '',
     profilePhoto: '',
     employeeCode: '',
     aadharCard: '',
@@ -71,6 +72,11 @@ export function Users() {
   }, []);
 
   const selectedRole = roles.find(r => r.id === formData.roleId);
+  // Who this user could report to: everyone except themselves and anyone
+  // who already reports to them (single-level hierarchy — no manager loops).
+  const possibleManagers = users.filter(
+    (u) => u.id !== editingUser && u.managerId !== editingUser && u.isActive !== false
+  );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, field: string) => {
     const file = e.target.files?.[0];
@@ -100,6 +106,7 @@ export function Users() {
           phone: user.phone,
           roleId: user.roleId || '',
           branchId: user.branchId || '',
+          managerId: user.managerId || '',
           profilePhoto: user.profilePhoto || '',
           employeeCode: user.employeeCode || '',
           aadharCard: user.aadharCard || '',
@@ -143,6 +150,7 @@ export function Users() {
         phone: '',
         roleId: '',
         branchId: '',
+        managerId: '',
         profilePhoto: '',
         employeeCode: '',
         aadharCard: '',
@@ -202,6 +210,10 @@ export function Users() {
       // own_branch roles (e.g. a branch manager) and own_records roles
       // (e.g. a salesman) still belong to a specific branch.
       branchId: selectedRole && selectedRole.dataScope !== 'all' ? formData.branchId : undefined,
+      // Sent as null (not undefined) when cleared so unassigning a team
+      // member from their manager actually reaches the server — undefined
+      // keys get dropped before the request body is even sent.
+      managerId: formData.managerId || null,
       profilePhoto: formData.profilePhoto || undefined,
       employeeCode: formData.employeeCode || undefined,
       aadharCard: formData.aadharCard || undefined,
@@ -332,6 +344,8 @@ export function Users() {
         {filteredUsers.map((user) => {
           const branch = user.branchId ? getBranchById(user.branchId) : null;
           const isExpanded = expandedUser === user.id;
+          const manager = user.managerId ? users.find((u) => u.id === user.managerId) : null;
+          const teamSize = users.filter((u) => u.managerId === user.id).length;
 
           return (
             <div key={user.id} style={{ border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', background: 'white' }}>
@@ -366,6 +380,8 @@ export function Users() {
                     </span>
                   )}
                   {user.bloodGroup && <span className="badge badge-danger">{user.bloodGroup}</span>}
+                  {manager && <span className="badge badge-info">Reports to {manager.name}</span>}
+                  {teamSize > 0 && <span className="badge badge-success">Team: {teamSize}</span>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <button
@@ -635,6 +651,19 @@ export function Users() {
                       </select>
                     </div>
                   )}
+                  <div className="form-group">
+                    <label className="form-label">Reports To</label>
+                    <select
+                      className="form-select"
+                      value={formData.managerId}
+                      onChange={(e) => setFormData({ ...formData, managerId: e.target.value })}
+                    >
+                      <option value="">— None —</option>
+                      {possibleManagers.map((u) => (
+                        <option key={u.id} value={u.id}>{u.name}{u.roleName ? ` (${u.roleName})` : ''}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="form-row">

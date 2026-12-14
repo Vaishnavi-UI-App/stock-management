@@ -118,7 +118,7 @@ export const rolesApi = {
   create: (roleData: {
     name: string;
     description?: string;
-    dataScope: 'all' | 'own_branch' | 'own_records';
+    dataScope: 'all' | 'own_branch' | 'own_team' | 'own_records';
     permissions: Record<string, Record<'view' | 'create' | 'edit' | 'delete', boolean>>;
   }) =>
     apiRequest<any>('/roles', {
@@ -129,7 +129,7 @@ export const rolesApi = {
   update: (id: string, roleData: {
     name: string;
     description?: string;
-    dataScope: 'all' | 'own_branch' | 'own_records';
+    dataScope: 'all' | 'own_branch' | 'own_team' | 'own_records';
     permissions: Record<string, Record<'view' | 'create' | 'edit' | 'delete', boolean>>;
   }) =>
     apiRequest<any>(`/roles/${id}`, {

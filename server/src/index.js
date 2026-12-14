@@ -163,9 +163,26 @@ const LEGACY_DATA_SCOPE_BY_ROLE = {
   salesman: 'own_records',
 };
 
+// A manager's "team" is themselves plus every user whose managerId points at
+// them — single level only (no manager-of-managers, see User.managerId).
+// Always includes the manager's own id so their own records still show up
+// alongside their reports'.
+async function getTeamUserIds(managerId) {
+  const reports = await prisma.user.findMany({ where: { managerId }, select: { id: true } });
+  return [managerId, ...reports.map((r) => r.id)];
+}
+
 async function applyDataScope(where, user, { branchField, ownerField, resolveBranchViaMembership } = {}) {
   const scope = user.roleRef?.dataScope ?? LEGACY_DATA_SCOPE_BY_ROLE[user.role] ?? 'own_records';
   if (scope === 'all') return where;
+  // own_team: restrict to the manager's own records plus their direct
+  // reports' — only meaningful via an ownerField (there's no team-level
+  // branch concept), so fall through to the own_records/branch handling
+  // below if this model has no ownerField to filter on.
+  if (scope === 'own_team' && ownerField) {
+    where[ownerField] = { in: await getTeamUserIds(user.id) };
+    return where;
+  }
   // own_records: prefer the most precise restriction available (the user's
   // own records). Only fall back to a branch-level filter if no ownerField
   // was given for this model — never leave `where` unfiltered when a
@@ -397,7 +414,11 @@ app.post('/api/auth/set-password', async (req, res) => {
 // Get all users
 app.get('/api/users', authMiddleware, requirePermission('users', 'view'), async (req, res) => {
   try {
+    // Scope to the viewer's Data Scope — 'own_team' managers see themselves
+    // plus their direct reports only, not the whole company roster.
+    const usersWhere = await applyDataScope({}, req.user, { ownerField: 'id', branchField: 'branchId' });
     const users = await prisma.user.findMany({
+      where: usersWhere,
       include: { branch: true, roleRef: true },
       orderBy: { createdAt: 'desc' }
     });
@@ -418,7 +439,7 @@ app.post('/api/users', authMiddleware, requirePermission('users', 'create'), asy
 
     // Only allow known User model fields
     const allowedFields = [
-      'name', 'email', 'phone', 'roleId', 'branchId',
+      'name', 'email', 'phone', 'roleId', 'branchId', 'managerId',
       'profilePhoto', 'employeeCode', 'aadharCard', 'aadharCardDoc',
       'panCard', 'panCardDoc', 'bloodGroup', 'emergencyContact',
       'monthlySalary', 'bankName', 'bankAccountNo', 'bankAccountHolder',
@@ -444,6 +465,14 @@ app.post('/api/users', authMiddleware, requirePermission('users', 'create'), asy
       const role = await prisma.role.findUnique({ where: { id: cleanData.roleId } });
       if (!role) {
         return res.status(400).json({ error: 'Invalid role' });
+      }
+    }
+
+    // Validate managerId, if provided, references a real user
+    if (cleanData.managerId) {
+      const manager = await prisma.user.findUnique({ where: { id: cleanData.managerId } });
+      if (!manager) {
+        return res.status(400).json({ error: 'Invalid manager' });
       }
     }
 
@@ -514,7 +543,7 @@ app.put('/api/users/:id', authMiddleware, requirePermission('users', 'edit'), as
 
     // Only allow known User model fields
     const allowedFields = [
-      'name', 'email', 'phone', 'roleId', 'branchId',
+      'name', 'email', 'phone', 'roleId', 'branchId', 'managerId',
       'profilePhoto', 'employeeCode', 'aadharCard', 'aadharCardDoc',
       'panCard', 'panCardDoc', 'bloodGroup', 'emergencyContact',
       'monthlySalary', 'bankName', 'bankAccountNo', 'bankAccountHolder',
@@ -544,6 +573,21 @@ app.put('/api/users/:id', authMiddleware, requirePermission('users', 'edit'), as
       const role = await prisma.role.findUnique({ where: { id: cleanData.roleId } });
       if (!role) {
         return res.status(400).json({ error: 'Invalid role' });
+      }
+    }
+
+    // managerId: single-level team hierarchy only — a user can't report to
+    // themselves, and can't report to someone who (directly) reports to them.
+    if (cleanData.managerId) {
+      if (cleanData.managerId === id) {
+        return res.status(400).json({ error: 'A user cannot report to themselves' });
+      }
+      const prospectiveManager = await prisma.user.findUnique({ where: { id: cleanData.managerId }, select: { managerId: true } });
+      if (!prospectiveManager) {
+        return res.status(400).json({ error: 'Invalid manager' });
+      }
+      if (prospectiveManager.managerId === id) {
+        return res.status(400).json({ error: 'Cannot assign a manager who reports to this user' });
       }
     }
 
@@ -671,7 +715,7 @@ app.post('/api/roles', authMiddleware, requirePermission('roles', 'create'), asy
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Role name is required' });
     }
-    if (!['all', 'own_branch', 'own_records'].includes(dataScope)) {
+    if (!['all', 'own_branch', 'own_team', 'own_records'].includes(dataScope)) {
       return res.status(400).json({ error: 'Invalid dataScope' });
     }
     const role = await prisma.role.create({
@@ -700,7 +744,7 @@ app.put('/api/roles/:id', authMiddleware, requirePermission('roles', 'edit'), as
     if (!existing) return res.status(404).json({ error: 'Role not found' });
 
     const { name, description, dataScope, permissions, isFieldStaff } = req.body;
-    if (!['all', 'own_branch', 'own_records'].includes(dataScope)) {
+    if (!['all', 'own_branch', 'own_team', 'own_records'].includes(dataScope)) {
       return res.status(400).json({ error: 'Invalid dataScope' });
     }
     const cleaned = cleanPermissions(permissions);
@@ -1331,9 +1375,14 @@ app.get('/api/stock-transfers', authMiddleware, async (req, res) => {
 app.get('/api/sales', authMiddleware, async (req, res) => {
   try {
     const { salesmanId, branchId } = req.query;
-    const where = {};
-    if (salesmanId) where.salesmanId = salesmanId;
-    if (branchId) where.branchId = branchId;
+    // Scope to the viewer's Data Scope first (all / own_branch / own_team /
+    // own_records), then let an explicit filter further narrow it — never
+    // let a query param escape the caller's own scope.
+    let where = await applyDataScope({}, req.user, { ownerField: 'salesmanId', branchField: 'branchId' });
+    if (salesmanId && (!where.salesmanId || where.salesmanId === salesmanId || where.salesmanId?.in?.includes(salesmanId))) {
+      where.salesmanId = salesmanId;
+    }
+    if (branchId && (!where.branchId || where.branchId === branchId)) where.branchId = branchId;
 
     const sales = await prisma.sale.findMany({
       where,
@@ -1774,6 +1823,8 @@ app.get('/api/customers', authMiddleware, async (req, res) => {
     const scope = req.user.roleRef?.dataScope ?? LEGACY_DATA_SCOPE_BY_ROLE[req.user.role] ?? 'own_records';
     if (scope === 'own_records') {
       where.createdBy = req.user.id;
+    } else if (scope === 'own_team') {
+      where.createdBy = { in: await getTeamUserIds(req.user.id) };
     }
     const customers = await prisma.customer.findMany({
       where,
@@ -2222,15 +2273,21 @@ app.get('/api/payments/summary', authMiddleware, async (req, res) => {
 app.get('/api/orders', authMiddleware, async (req, res) => {
   try {
     const { salesmanId, branchId, orderStatus } = req.query;
-    const where = {};
+    let where = {};
     // Self-service endpoint: someone without orders.view permission can only
     // ever see their own orders, regardless of what salesmanId they pass.
     if (!req.user.roleRef?.permissions?.orders?.view) {
       where.salesmanId = req.user.id;
-    } else if (salesmanId) {
-      where.salesmanId = salesmanId;
+    } else {
+      // Scope to the viewer's Data Scope first (all / own_branch / own_team /
+      // own_records), then let an explicit filter further narrow it — never
+      // let a query param escape the caller's own scope.
+      where = await applyDataScope(where, req.user, { ownerField: 'salesmanId', branchField: 'branchId' });
+      if (salesmanId && (!where.salesmanId || where.salesmanId === salesmanId || where.salesmanId?.in?.includes(salesmanId))) {
+        where.salesmanId = salesmanId;
+      }
     }
-    if (branchId) where.branchId = branchId;
+    if (branchId && (!where.branchId || where.branchId === branchId)) where.branchId = branchId;
     if (orderStatus) where.orderStatus = orderStatus;
 
     const orders = await prisma.order.findMany({
@@ -2463,6 +2520,12 @@ app.put('/api/orders/:id/approve', authMiddleware, requirePermission('orders', '
       if (!orderCheck || orderCheck.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only approve orders for your branch' });
       }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const orderCheck = await prisma.order.findUnique({ where: { id: req.params.id } });
+      if (!orderCheck || !teamIds.includes(orderCheck.salesmanId)) {
+        return res.status(403).json({ error: 'Can only approve orders from your team' });
+      }
     }
 
     const { id } = req.params;
@@ -2662,6 +2725,12 @@ app.put('/api/orders/:id/reject', authMiddleware, requirePermission('orders', 'e
       if (!orderCheck || orderCheck.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only reject orders for your branch' });
       }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const orderCheck = await prisma.order.findUnique({ where: { id: req.params.id } });
+      if (!orderCheck || !teamIds.includes(orderCheck.salesmanId)) {
+        return res.status(403).json({ error: 'Can only reject orders from your team' });
+      }
     }
 
     const { id } = req.params;
@@ -2762,6 +2831,8 @@ app.get('/api/expenditures/summary', authMiddleware, requirePermission('expendit
         const branchUserIds = await getBranchUserIds(managedBranchId);
         where.userId = userId ? userId : { in: branchUserIds };
       }
+    } else if (summaryScope === 'own_team') {
+      where.userId = userId ? userId : { in: await getTeamUserIds(req.user.id) };
     } else if (summaryScope === 'all') {
       if (userId) where.userId = userId;
     } else {
@@ -2837,6 +2908,8 @@ app.get('/api/expenditures', authMiddleware, requirePermission('expenditures', '
       } else {
         where.userId = req.user.id;
       }
+    } else if (listScope === 'own_team') {
+      where.userId = userId ? userId : { in: await getTeamUserIds(req.user.id) };
     } else {
       where.userId = req.user.id;
     }
@@ -3001,6 +3074,12 @@ app.put('/api/expenditures/:id/approve', authMiddleware, requirePermission('expe
       if (!exp || exp.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only approve expenditures for your branch employees' });
       }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const exp = await prisma.expenditure.findUnique({ where: { id: req.params.id } });
+      if (!exp || !teamIds.includes(exp.userId)) {
+        return res.status(403).json({ error: 'Can only approve expenditures for your team' });
+      }
     }
 
     const { id } = req.params;
@@ -3033,6 +3112,12 @@ app.put('/api/expenditures/:id/reject', authMiddleware, requirePermission('expen
       const exp = await prisma.expenditure.findUnique({ where: { id: req.params.id }, include: { user: { select: { branchId: true } } } });
       if (!exp || exp.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only reject expenditures for your branch employees' });
+      }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const exp = await prisma.expenditure.findUnique({ where: { id: req.params.id } });
+      if (!exp || !teamIds.includes(exp.userId)) {
+        return res.status(403).json({ error: 'Can only reject expenditures for your team' });
       }
     }
 
@@ -3355,6 +3440,8 @@ app.get('/api/attendance/all', authMiddleware, requirePermission('attendanceMana
         const branchUserIds = await getBranchUserIds(managedBranchId);
         where.userId = userId ? userId : { in: branchUserIds };
       }
+    } else if (allScope === 'own_team') {
+      where.userId = userId ? userId : { in: await getTeamUserIds(req.user.id) };
     } else if (allScope === 'all') {
       if (userId) where.userId = userId;
     } else {
@@ -3416,6 +3503,12 @@ app.put('/api/attendance/:id/approve', authMiddleware, requirePermission('attend
       if (!att || att.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only approve attendance for your branch employees' });
       }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const att = await prisma.attendance.findUnique({ where: { id: req.params.id } });
+      if (!att || !teamIds.includes(att.userId)) {
+        return res.status(403).json({ error: 'Can only approve attendance for your team' });
+      }
     }
 
     const { id } = req.params;
@@ -3447,6 +3540,12 @@ app.put('/api/attendance/:id/reject', authMiddleware, requirePermission('attenda
       const att = await prisma.attendance.findUnique({ where: { id: req.params.id }, include: { user: { select: { branchId: true } } } });
       if (!att || att.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only reject attendance for your branch employees' });
+      }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const att = await prisma.attendance.findUnique({ where: { id: req.params.id } });
+      if (!att || !teamIds.includes(att.userId)) {
+        return res.status(403).json({ error: 'Can only reject attendance for your team' });
       }
     }
 
@@ -3493,6 +3592,8 @@ app.get('/api/attendance/summary', authMiddleware, requirePermission('attendance
         const branchUserIds = await getBranchUserIds(managedBranchId);
         userFilter = { userId: { in: branchUserIds } };
       }
+    } else if (summaryDataScope === 'own_team') {
+      userFilter = { userId: { in: await getTeamUserIds(req.user.id) } };
     } else if (summaryDataScope !== 'all') {
       userFilter = { userId: req.user.id };
     }
@@ -3976,6 +4077,12 @@ app.put('/api/leaves/:id/approve', authMiddleware, requirePermission('leaveManag
       if (!leaveCheck || leaveCheck.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only approve leaves for your branch employees' });
       }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const leaveCheck = await prisma.leaveRequest.findUnique({ where: { id: req.params.id } });
+      if (!leaveCheck || !teamIds.includes(leaveCheck.userId)) {
+        return res.status(403).json({ error: 'Can only approve leaves for your team' });
+      }
     }
     const leave = await prisma.leaveRequest.update({
       where: { id: req.params.id },
@@ -3995,6 +4102,12 @@ app.put('/api/leaves/:id/reject', authMiddleware, requirePermission('leaveManage
       const leaveCheck = await prisma.leaveRequest.findUnique({ where: { id: req.params.id }, include: { user: { select: { branchId: true } } } });
       if (!leaveCheck || leaveCheck.user.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only reject leaves for your branch employees' });
+      }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      const leaveCheck = await prisma.leaveRequest.findUnique({ where: { id: req.params.id } });
+      if (!leaveCheck || !teamIds.includes(leaveCheck.userId)) {
+        return res.status(403).json({ error: 'Can only reject leaves for your team' });
       }
     }
     const leave = await prisma.leaveRequest.update({
@@ -4040,6 +4153,11 @@ app.put('/api/damages/:id/approve', authMiddleware, requirePermission('damageTra
       const managedBranchId = await getManagedBranchId(req.user.id);
       if (!damage || damage.branchId !== managedBranchId) {
         return res.status(403).json({ error: 'Can only approve damages for your branch' });
+      }
+    } else if (req.user.roleRef?.dataScope === 'own_team') {
+      const teamIds = await getTeamUserIds(req.user.id);
+      if (!damage || !teamIds.includes(damage.reportedBy)) {
+        return res.status(403).json({ error: 'Can only approve damages reported by your team' });
       }
     }
     // Deduct stock
@@ -4391,9 +4509,12 @@ app.get('/api/gps/history/:userId', authMiddleware, async (req, res) => {
 // Get all salesmen's current locations (Admin dashboard)
 app.get('/api/gps/live-tracking', authMiddleware, requirePermission('routeTracking', 'view'), async (req, res) => {
   try {
-    // Route Tracking shows everyone, not just field staff — an admin or branch
-    // manager who granted location access (prompted at login) should show up too.
+    // Route Tracking shows everyone the viewer's Data Scope allows, not just
+    // field staff — an admin or branch/team manager who granted location
+    // access (prompted at login) should show up too, alongside their team.
+    const trackingWhere = await applyDataScope({}, req.user, { ownerField: 'id', branchField: 'branchId' });
     const salesmen = await prisma.user.findMany({
+      where: trackingWhere,
       select: { id: true, name: true, phone: true, employeeCode: true, branch: true }
     });
 
@@ -4758,6 +4879,8 @@ app.get('/api/dealer-applications', authMiddleware, requirePermission('dealerApp
       } else {
         where.userId = req.user.id;
       }
+    } else if (scope === 'own_team') {
+      where.userId = { in: await getTeamUserIds(req.user.id) };
     } else {
       where.userId = req.user.id;
     }
@@ -4794,8 +4917,11 @@ app.get('/api/dealer-applications/:id', authMiddleware, requirePermission('deale
       return res.status(404).json({ error: 'Dealer application not found' });
     }
 
-    if (req.user.roleRef?.dataScope !== 'all' && application.userId !== req.user.id) {
-      return res.status(403).json({ error: 'Access denied' });
+    const dealerAppScope = req.user.roleRef?.dataScope ?? 'own_records';
+    if (dealerAppScope !== 'all' && application.userId !== req.user.id) {
+      if (dealerAppScope !== 'own_team' || !(await getTeamUserIds(req.user.id)).includes(application.userId)) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
     }
 
     res.json(application);

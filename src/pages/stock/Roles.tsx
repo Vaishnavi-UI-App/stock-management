@@ -13,6 +13,7 @@ const ACTIONS: PermissionAction[] = ['view', 'create', 'edit', 'delete'];
 const DATA_SCOPE_LABELS: Record<DataScope, string> = {
   all: 'All data',
   own_branch: 'Own branch only',
+  own_team: 'Own team only (self + assigned reports)',
   own_records: 'Own records only',
 };
 
@@ -427,6 +428,7 @@ export function Roles() {
                       onChange={(e) => setFormData({ ...formData, dataScope: e.target.value as DataScope })}
                     >
                       <option value="all">All data</option>
+                      <option value="own_team">Own team only (self + assigned reports)</option>
                       <option value="own_records">Own records only</option>
                     </select>
                   </div>

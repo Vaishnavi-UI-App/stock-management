@@ -12,7 +12,7 @@ export type PermissionAction = 'view' | 'create' | 'edit' | 'delete';
 export type PermissionsMap = Record<string, Record<PermissionAction, boolean>>;
 
 // Data visibility scope for a role
-export type DataScope = 'all' | 'own_branch' | 'own_records';
+export type DataScope = 'all' | 'own_branch' | 'own_team' | 'own_records';
 
 // Dynamic, admin-defined role
 export interface Role {
@@ -48,6 +48,9 @@ export interface User {
   // referencing this user (sales, orders, audit log, ...) stays intact.
   isActive?: boolean;
   branchId?: string; // For branch managers and salesmen
+  // Team hierarchy: which manager this user (typically a salesman) reports
+  // to. Single level only — drives DataScope 'own_team'.
+  managerId?: string | null;
   phone: string;
   // Additional employee fields
   profilePhoto?: string;
