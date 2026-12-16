@@ -120,9 +120,14 @@ function useGlobalLocationTracking(isAuthenticated: boolean) {
 function ProtectedRoute({
   children,
   requiredPermission,
+  allowIfFieldStaff,
 }: {
   children: React.ReactNode;
   requiredPermission?: { module: string; action: 'view' | 'create' | 'edit' | 'delete' };
+  // Bypasses requiredPermission for field staff (salesmen) — for pages that
+  // are self-service for them (e.g. their own dealer applications) but still
+  // permission-gated for anyone else wanting the broader view.
+  allowIfFieldStaff?: boolean;
 }) {
   const { isAuthenticated, currentUser } = useStore();
 
@@ -132,7 +137,8 @@ function ProtectedRoute({
 
   if (
     requiredPermission &&
-    !currentUser?.permissions?.[requiredPermission.module]?.[requiredPermission.action]
+    !currentUser?.permissions?.[requiredPermission.module]?.[requiredPermission.action] &&
+    !(allowIfFieldStaff && currentUser?.isFieldStaff)
   ) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -292,7 +298,7 @@ function App() {
         <Route path="/audit-log" element={<ProtectedRoute requiredPermission={{ module: 'auditLog', action: 'view' }}><AuditLog /></ProtectedRoute>} />
         <Route path="/route-tracking" element={<ProtectedRoute requiredPermission={{ module: 'routeTracking', action: 'view' }}><RouteTracking /></ProtectedRoute>} />
         <Route path="/stock-requests" element={<ProtectedRoute requiredPermission={{ module: 'stockRequests', action: 'view' }}><StockUpdateRequests /></ProtectedRoute>} />
-        <Route path="/dealer-application" element={<ProtectedRoute requiredPermission={{ module: 'dealerApplication', action: 'view' }}><DealerApplication /></ProtectedRoute>} />
+        <Route path="/dealer-application" element={<ProtectedRoute requiredPermission={{ module: 'dealerApplication', action: 'view' }} allowIfFieldStaff><DealerApplication /></ProtectedRoute>} />
         <Route path="/payment-received" element={<Navigate to="/accounts" replace />} />
         <Route path="/meeting" element={<ProtectedRoute requiredPermission={{ module: 'meeting', action: 'view' }}><Meeting /></ProtectedRoute>} />
         <Route path="/chat" element={<ProtectedRoute requiredPermission={{ module: 'chat', action: 'view' }}><Chat /></ProtectedRoute>} />

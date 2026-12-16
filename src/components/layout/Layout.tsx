@@ -51,8 +51,13 @@ const ALL_MENU_ITEMS: MenuItemDef[] = [
   { path: '/payroll', icon: DollarSign, label: 'Payroll', module: 'payroll' },
   { path: '/purchases', icon: ShoppingBag, label: 'Purchases', module: 'purchases' },
   { path: '/route-tracking', icon: Navigation, label: 'Route Tracking', module: 'routeTracking' },
-  { path: '/dealer-application', icon: Handshake, label: 'Dealer Application', module: 'dealerApplication' },
 ];
+
+// Submitting/viewing your OWN dealer applications needs no permission — same
+// self-service treatment as "My Orders" (see the server route). Shown here
+// to field staff (salesmen) unconditionally; anyone else only gets it via
+// the regular dealerApplication.view permission below in permittedItems.
+const DEALER_APPLICATION_ITEM: MenuItemDef = { path: '/dealer-application', icon: Handshake, label: 'Dealer Application', module: 'dealerApplication' };
 
 // Always visible for any authenticated user, regardless of permissions —
 // same treatment dashboard/profile already had. Personal account features
@@ -112,7 +117,17 @@ export function Layout({ children }: LayoutProps) {
 
     const fieldStaffItems = currentUser?.isFieldStaff ? FIELD_STAFF_ITEMS : [];
 
-    return [...baseItems, ...ALWAYS_VISIBLE_ITEMS, ...fieldStaffItems, PRODUCTS_ITEM, ...permittedItems, SETTINGS_ITEM];
+    // Field staff always get it (self-service); everyone else only via the
+    // dealerApplication.view permission — never list it twice for a field
+    // staffer who also happens to hold that permission.
+    const dealerApplicationItems =
+      currentUser?.isFieldStaff
+        ? [DEALER_APPLICATION_ITEM]
+        : currentUser?.permissions?.dealerApplication?.view
+          ? [DEALER_APPLICATION_ITEM]
+          : [];
+
+    return [...baseItems, ...ALWAYS_VISIBLE_ITEMS, ...fieldStaffItems, PRODUCTS_ITEM, ...permittedItems, ...dealerApplicationItems, SETTINGS_ITEM];
   };
 
   const menuItems = getMenuItems();

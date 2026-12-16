@@ -4873,13 +4873,22 @@ app.post('/api/gps/update-distance', authMiddleware, async (req, res) => {
 // ==================== DEALER APPLICATIONS ====================
 
 // Get all dealer applications (role-based access)
-app.get('/api/dealer-applications', authMiddleware, requirePermission('dealerApplication', 'view'), async (req, res) => {
+// Self-service endpoint: viewing your OWN dealer applications needs no
+// permission — same treatment as "My Orders" — so a salesman can always see
+// what they've submitted. Seeing other employees'/the team's/everyone's
+// applications still requires the dealerApplication.view permission, and
+// only then does the role's Data Scope (own_team/own_branch/all) decide how
+// much further that extends.
+app.get('/api/dealer-applications', authMiddleware, async (req, res) => {
   try {
     const { status } = req.query;
     const where = {};
+    const canViewBeyondSelf = !!req.user.roleRef?.permissions?.dealerApplication?.view;
     const scope = req.user.roleRef?.dataScope ?? 'own_records';
 
-    if (scope === 'all') {
+    if (!canViewBeyondSelf) {
+      where.userId = req.user.id;
+    } else if (scope === 'all') {
       // Admin sees all
     } else if (scope === 'own_branch') {
       const managedBranchId = await getManagedBranchId(req.user.id);
@@ -4913,7 +4922,9 @@ app.get('/api/dealer-applications', authMiddleware, requirePermission('dealerApp
 });
 
 // Get dealer application by ID
-app.get('/api/dealer-applications/:id', authMiddleware, requirePermission('dealerApplication', 'view'), async (req, res) => {
+// Self-service: a user can always fetch their own application by id, no
+// permission needed, matching the list endpoint above.
+app.get('/api/dealer-applications/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;
     const application = await prisma.dealerApplication.findUnique({
@@ -4927,9 +4938,14 @@ app.get('/api/dealer-applications/:id', authMiddleware, requirePermission('deale
       return res.status(404).json({ error: 'Dealer application not found' });
     }
 
-    const dealerAppScope = req.user.roleRef?.dataScope ?? 'own_records';
-    if (dealerAppScope !== 'all' && application.userId !== req.user.id) {
-      if (dealerAppScope !== 'own_team' || !(await getTeamUserIds(req.user.id)).includes(application.userId)) {
+    if (application.userId !== req.user.id) {
+      const canViewBeyondSelf = !!req.user.roleRef?.permissions?.dealerApplication?.view;
+      const dealerAppScope = req.user.roleRef?.dataScope ?? 'own_records';
+      const allowed = canViewBeyondSelf && (
+        dealerAppScope === 'all' ||
+        (dealerAppScope === 'own_team' && (await getTeamUserIds(req.user.id)).includes(application.userId))
+      );
+      if (!allowed) {
         return res.status(403).json({ error: 'Access denied' });
       }
     }
