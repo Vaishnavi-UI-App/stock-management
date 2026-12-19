@@ -1,23 +1,20 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   Package,
   Users,
   ShoppingCart,
   TrendingUp,
   IndianRupee,
-  ArrowUpRight,
   ArrowDownRight,
-  Wallet,
-  AlertTriangle,
   Sun,
   Moon,
   Sunrise
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
-import { paymentsApi } from '../../services/api';
 import { format } from 'date-fns';
 import { useLanguage } from '../../i18n/useLanguage';
 import { SalesmanDashboard } from './SalesmanDashboard';
+import { AdminDashboard } from './AdminDashboard';
 import './Dashboard.css';
 
 function getGreeting(): { text: string; icon: typeof Sun } {
@@ -30,10 +27,7 @@ function getGreeting(): { text: string; icon: typeof Sun } {
 export function Dashboard() {
   const {
     currentUser,
-    products,
-    branches,
     users,
-    companyStock,
     branchStock,
     sales,
     salesmanStock,
@@ -49,81 +43,21 @@ export function Dashboard() {
   const dataScope = currentUser?.dataScope;
   const greeting = useMemo(() => getGreeting(), []);
 
-  // Payment summary state for admin
-  const [paymentSummary, setPaymentSummary] = useState({
-    totalOutstanding: 0,
-    totalAdvance: 0,
-    customersWithOutstanding: 0,
-    customersWithAdvance: 0,
-    todayCollections: 0
-  });
-
-  useEffect(() => {
-    if (dataScope === 'all') {
-      paymentsApi.getSummary()
-        .then(data => setPaymentSummary(data))
-        .catch(err => console.error('Failed to fetch payment summary:', err));
-    }
-  }, [dataScope]);
-
   // Salesmen get a dedicated, much richer dashboard (targets, today's sales,
   // collections due, today's visits, recent orders, current stock, ...) —
-  // see SalesmanDashboard.tsx. Everything below here is admin/branch/team only.
+  // see SalesmanDashboard.tsx. Everything below here is branch/team only.
   if (dataScope === 'own_records') {
     return <SalesmanDashboard />;
   }
 
+  // Admin gets its own rich, "bill book" style dashboard — see
+  // AdminDashboard.tsx. Everything below here is own_branch/own_team only.
+  if (dataScope === 'all') {
+    return <AdminDashboard />;
+  }
+
   // Calculate stats based on data scope
   const getStats = () => {
-    if (dataScope === 'all') {
-      const totalCompanyStock = companyStock.reduce((sum, cs) => sum + cs.quantity, 0);
-      const totalSalesAmount = sales.reduce((sum, s) => sum + s.finalAmount, 0);
-      const thisMonthSales = sales.filter(s => {
-        const saleDate = new Date(s.saleDate);
-        const now = new Date();
-        return saleDate.getMonth() === now.getMonth() && saleDate.getFullYear() === now.getFullYear();
-      });
-      const thisMonthAmount = thisMonthSales.reduce((sum, s) => sum + s.finalAmount, 0);
-
-      return [
-        {
-          label: 'Total Products',
-          value: products.length,
-          icon: Package,
-          color: '#2563eb',
-          bgColor: 'rgba(37, 99, 235, 0.1)',
-        },
-        {
-          label: 'Company Stock',
-          value: totalCompanyStock,
-          icon: Package,
-          color: '#8b5cf6',
-          bgColor: 'rgba(139, 92, 246, 0.1)',
-        },
-        {
-          label: 'Total Users',
-          value: users.length,
-          icon: Users,
-          color: '#f59e0b',
-          bgColor: 'rgba(245, 158, 11, 0.1)',
-        },
-        {
-          label: 'Total Sales',
-          value: `₹${totalSalesAmount.toLocaleString()}`,
-          icon: IndianRupee,
-          color: '#06b6d4',
-          bgColor: 'rgba(6, 182, 212, 0.1)',
-        },
-        {
-          label: 'This Month',
-          value: `₹${thisMonthAmount.toLocaleString()}`,
-          icon: TrendingUp,
-          color: '#ec4899',
-          bgColor: 'rgba(236, 72, 153, 0.1)',
-        },
-      ];
-    }
-
     if (dataScope === 'own_branch') {
       const branchId = currentUser?.branchId;
       const myBranchStock = branchStock.filter(bs => bs.branchId === branchId);
@@ -217,17 +151,6 @@ export function Dashboard() {
   };
 
   const getLowStockItems = () => {
-    if (dataScope === 'all') {
-      return companyStock
-        .filter(cs => cs.quantity < 50)
-        .map(cs => ({
-          product: getProductById(cs.productId),
-          quantity: cs.quantity,
-          location: 'Company Warehouse'
-        }))
-        .filter(item => item.product);
-    }
-
     if (dataScope === 'own_branch') {
       const branchId = currentUser?.branchId;
       return branchStock
@@ -304,7 +227,7 @@ export function Dashboard() {
           )}
         </div>
 
-        {(dataScope === 'all' || dataScope === 'own_branch') && (
+        {dataScope === 'own_branch' && (
           <div className="card low-stock">
             <div className="card-header">
               <h3>Low Stock Alert</h3>
@@ -371,102 +294,6 @@ export function Dashboard() {
         )}
       </div>
 
-      {dataScope === 'all' && (
-        <>
-        {/* Payment Summary Section */}
-        <div className="stats-grid" style={{ marginTop: '24px' }}>
-          <div className="stat-card" style={{ borderLeft: '4px solid #c62828' }}>
-            <div
-              className="stat-card-icon"
-              style={{ background: 'rgba(198, 40, 40, 0.1)', color: '#c62828' }}
-            >
-              <AlertTriangle size={24} />
-            </div>
-            <div className="stat-card-value" style={{ color: '#c62828' }}>
-              ₹{paymentSummary.totalOutstanding.toLocaleString()}
-            </div>
-            <div className="stat-card-label">Total Outstanding</div>
-            <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
-              {paymentSummary.customersWithOutstanding} customers
-            </div>
-          </div>
-
-          <div className="stat-card" style={{ borderLeft: '4px solid #1565c0' }}>
-            <div
-              className="stat-card-icon"
-              style={{ background: 'rgba(21, 101, 192, 0.1)', color: '#1565c0' }}
-            >
-              <Wallet size={24} />
-            </div>
-            <div className="stat-card-value" style={{ color: '#1565c0' }}>
-              ₹{paymentSummary.totalAdvance.toLocaleString()}
-            </div>
-            <div className="stat-card-label">Total Advance</div>
-            <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
-              {paymentSummary.customersWithAdvance} customers
-            </div>
-          </div>
-
-          <div className="stat-card" style={{ borderLeft: '4px solid #2e7d32' }}>
-            <div
-              className="stat-card-icon"
-              style={{ background: 'rgba(46, 125, 50, 0.1)', color: '#2e7d32' }}
-            >
-              <IndianRupee size={24} />
-            </div>
-            <div className="stat-card-value" style={{ color: '#2e7d32' }}>
-              ₹{paymentSummary.todayCollections.toLocaleString()}
-            </div>
-            <div className="stat-card-label">Today's Collection</div>
-          </div>
-        </div>
-
-        <div className="card mt-4">
-          <div className="card-header">
-            <h3>Branch Performance</h3>
-            <ArrowUpRight size={20} className="text-success" />
-          </div>
-          <div className="table-container">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Branch</th>
-                  <th>Manager</th>
-                  <th>Salesmen</th>
-                  <th>Total Sales</th>
-                  <th>Stock Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {branches.map((branch) => {
-                  const manager = getUserById(branch.managerId || '');
-                  const branchSalesmen = users.filter(u => u.dataScope === 'own_records' && u.branchId === branch.id);
-                  const branchSalesData = sales.filter(s => s.branchId === branch.id);
-                  const totalSales = branchSalesData.reduce((sum, s) => sum + s.finalAmount, 0);
-                  const branchStockData = branchStock.filter(bs => bs.branchId === branch.id);
-                  const stockValue = branchStockData.reduce((sum, bs) => {
-                    const product = getProductById(bs.productId);
-                    return sum + (product?.price || 0) * bs.quantity;
-                  }, 0);
-
-                  return (
-                    <tr key={branch.id}>
-                      <td>
-                        <strong>{branch.name}</strong>
-                      </td>
-                      <td>{manager?.name || 'Not Assigned'}</td>
-                      <td>{branchSalesmen.length}</td>
-                      <td>₹{totalSales.toLocaleString()}</td>
-                      <td>₹{stockValue.toLocaleString()}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        </>
-      )}
     </div>
   );
 }

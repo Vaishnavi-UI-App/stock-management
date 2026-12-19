@@ -2449,6 +2449,146 @@ app.get('/api/dashboard/salesman-summary', authMiddleware, async (req, res) => {
   }
 });
 
+// One aggregated call for the admin's rich, "bill book" style dashboard —
+// collections/payables, a computed net cash position (there's no real
+// bank/cash ledger in the app, so this is clearly an estimate: payments
+// received minus supplier payments minus approved expenses, not a
+// bank-reconciled balance), this month's and FY-to-date sales, a monthly
+// sales trend, top salesmen, today's attendance, latest invoices, out-of-
+// stock products, and top customers by outstanding balance. Restricted to
+// dataScope 'all' — this is company-wide financial data.
+app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
+  try {
+    if (req.user.roleRef?.dataScope !== 'all') {
+      return res.status(403).json({ error: 'Not authorized' });
+    }
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStart = new Date(todayStr + 'T00:00:00.000Z');
+    // Indian financial year: Apr 1 - Mar 31.
+    const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const fyStart = new Date(fyStartYear, 3, 1);
+    const fyLabel = `FY ${fyStartYear}-${String((fyStartYear + 1) % 100).padStart(2, '0')}`;
+
+    // ---- To collect / To pay / net cash position ----
+    const [outstandingAgg, advanceAgg, customersOwingCount, unpaidPurchases, allPayments, allSupplierPayments, allExpenses, todayPayments] = await Promise.all([
+      prisma.customer.aggregate({ _sum: { currentBalance: true }, where: { currentBalance: { gt: 0 } } }),
+      prisma.customer.aggregate({ _sum: { currentBalance: true }, where: { currentBalance: { lt: 0 } } }),
+      prisma.customer.count({ where: { currentBalance: { gt: 0 } } }),
+      prisma.purchase.findMany({ where: { balanceDue: { gt: 0 } } }),
+      prisma.payment.aggregate({ _sum: { amount: true } }),
+      prisma.supplierPayment.aggregate({ _sum: { amount: true } }),
+      prisma.expenditure.aggregate({ _sum: { amount: true }, where: { status: { not: 'rejected' } } }),
+      prisma.payment.aggregate({ _sum: { amount: true }, where: { paymentDate: { gte: todayStart } } }),
+    ]);
+    const toCollect = outstandingAgg._sum.currentBalance || 0;
+    const advanceHeld = Math.abs(advanceAgg._sum.currentBalance || 0);
+    const toPay = unpaidPurchases.reduce((s, p) => s + p.balanceDue, 0);
+    const netCashPosition = (allPayments._sum.amount || 0) - (allSupplierPayments._sum.amount || 0) - (allExpenses._sum.amount || 0);
+
+    // ---- This month's sales / purchases / expenses, FY to date ----
+    const [monthSales, monthPurchases, monthExpenses, fySalesAgg] = await Promise.all([
+      prisma.sale.findMany({ where: { saleDate: { gte: startOfMonth } }, include: { salesman: { select: { id: true, name: true } } }, orderBy: { saleDate: 'desc' } }),
+      prisma.purchase.aggregate({ _sum: { finalAmount: true }, where: { purchaseDate: { gte: startOfMonth } } }),
+      prisma.expenditure.aggregate({ _sum: { amount: true }, where: { date: { gte: startOfMonth }, status: { not: 'rejected' } } }),
+      prisma.sale.aggregate({ _sum: { finalAmount: true }, where: { saleDate: { gte: fyStart } } }),
+    ]);
+    const monthSalesTotal = monthSales.reduce((s, x) => s + x.finalAmount, 0);
+
+    // ---- Sales by month (last 6 months) ----
+    const monthlyChart = [];
+    for (let i = 5; i >= 0; i--) {
+      const mStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const mEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      const agg = await prisma.sale.aggregate({ _sum: { finalAmount: true }, where: { saleDate: { gte: mStart, lt: mEnd } } });
+      monthlyChart.push({ label: monthShortLabel(mStart), amount: agg._sum.finalAmount || 0 });
+    }
+    function monthShortLabel(d) {
+      return d.toLocaleString('en-US', { month: 'short' });
+    }
+
+    // ---- Last invoice overall (for the "no sales since..." banner) ----
+    const lastSale = await prisma.sale.findFirst({ orderBy: { saleDate: 'desc' } });
+    const daysSinceLastSale = lastSale ? Math.floor((now - new Date(lastSale.saleDate)) / (1000 * 60 * 60 * 24)) : null;
+
+    // ---- Top salesmen by their latest 5 invoices ----
+    const fieldStaffWhere = await whereFieldStaff();
+    const salesmen = await prisma.user.findMany({ where: { ...fieldStaffWhere, isActive: true }, select: { id: true, name: true } });
+    const salesmenWithTotals = await Promise.all(salesmen.map(async (sm) => {
+      const latest5 = await prisma.sale.findMany({ where: { salesmanId: sm.id }, orderBy: { saleDate: 'desc' }, take: 5 });
+      return { id: sm.id, name: sm.name, latest5Total: latest5.reduce((s, x) => s + x.finalAmount, 0) };
+    }));
+    salesmenWithTotals.sort((a, b) => b.latest5Total - a.latest5Total);
+    const topSalesmen = salesmenWithTotals.slice(0, 5);
+    const maxSalesmanTotal = Math.max(1, ...topSalesmen.map(s => s.latest5Total));
+
+    // ---- Attendance today / expenses to approve ----
+    const [totalActiveEmployees, presentToday, expensesToApproveCount] = await Promise.all([
+      prisma.user.count({ where: { isActive: true } }),
+      prisma.attendance.count({ where: { date: { gte: todayStart }, status: { in: ['present', 'half_day', 'late'] } } }),
+      prisma.expenditure.count({ where: { status: 'pending' } }),
+    ]);
+
+    // ---- Latest sale invoices ----
+    const latestInvoices = monthSales.slice(0, 5).length === 5
+      ? monthSales.slice(0, 5)
+      : await prisma.sale.findMany({ orderBy: { saleDate: 'desc' }, take: 5, include: { salesman: { select: { id: true, name: true } } } });
+
+    // ---- Out of stock ----
+    const companyStockAll = await prisma.companyStock.findMany({ include: { product: true } });
+    const outOfStock = companyStockAll.filter(cs => cs.quantity <= 0);
+    const totalWarehouseUnits = companyStockAll.reduce((s, cs) => s + cs.quantity, 0);
+
+    // ---- Who owes you the most ----
+    const topDebtors = await prisma.customer.findMany({
+      where: { currentBalance: { gt: 0 } },
+      orderBy: { currentBalance: 'desc' },
+      take: 4,
+    });
+    const topDebtorsWithLastBill = await Promise.all(topDebtors.map(async (c) => {
+      const lastBill = await prisma.sale.findFirst({ where: { customerId: c.id }, orderBy: { saleDate: 'desc' } });
+      const daysSince = lastBill ? Math.floor((now - new Date(lastBill.saleDate)) / (1000 * 60 * 60 * 24)) : null;
+      return { id: c.id, name: c.name, phone: c.phone, due: c.currentBalance, lastBillDate: lastBill?.saleDate || null, daysSince };
+    }));
+
+    res.json({
+      fyLabel,
+      summary: {
+        toCollect, customersOwingCount, advanceHeld,
+        toPay, unpaidPurchaseCount: unpaidPurchases.length,
+        netCashPosition,
+        todayCollection: todayPayments._sum.amount || 0,
+      },
+      monthLabel: now.toLocaleString('en-US', { month: 'long' }),
+      monthSalesTotal,
+      monthPurchasesTotal: monthPurchases._sum.finalAmount || 0,
+      monthExpensesTotal: monthExpenses._sum.amount || 0,
+      fySalesTotal: fySalesAgg._sum.finalAmount || 0,
+      fyStartDate: fyStart,
+      monthlyChart,
+      lastSale: lastSale ? { customerName: lastSale.customerName, amount: lastSale.finalAmount, daysSince: daysSinceLastSale } : null,
+      topSalesmen: topSalesmen.map(s => ({ ...s, sharePct: Math.round((s.latest5Total / maxSalesmanTotal) * 100) })),
+      attendance: { present: presentToday, total: totalActiveEmployees },
+      expensesToApproveCount,
+      latestInvoices: latestInvoices.map(s => ({
+        id: s.id, customerName: s.customerName, salesmanName: s.salesman?.name || '-',
+        saleDate: s.saleDate, amount: s.finalAmount, paymentStatus: s.paymentStatus,
+      })),
+      outOfStock: {
+        count: outOfStock.length,
+        totalWarehouseUnits,
+        productCount: companyStockAll.length,
+        items: outOfStock.slice(0, 5).map(cs => ({ productId: cs.productId, name: cs.product?.name || 'Unknown', unit: cs.product?.unit || '' })),
+      },
+      topDebtors: topDebtorsWithLastBill,
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ==================== ORDERS ROUTES (Purchase Invoice) ====================
 
 // Get all orders

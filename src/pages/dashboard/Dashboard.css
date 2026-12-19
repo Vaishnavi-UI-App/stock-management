@@ -571,6 +571,180 @@
   color: var(--gray-500);
 }
 
+/* ===== Admin Dashboard ===== */
+.ad-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ad-date {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-bottom: 4px;
+}
+
+.ad-subtitle {
+  margin-top: 8px !important;
+  font-size: 13px !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.ad-stat-dot {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ad-dark-card {
+  background: linear-gradient(135deg, #14532d, #166534) !important;
+  border-color: transparent !important;
+}
+
+.ad-secondary-stat {
+  padding: 16px 20px !important;
+}
+
+.ad-secondary-stat .stat-card-label {
+  margin-bottom: 6px;
+}
+
+.ad-secondary-stat .stat-card-value {
+  font-size: 20px;
+}
+
+.ad-bar-amount {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gray-600);
+}
+
+.ad-banner {
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: #fef9e7;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  font-size: 12px;
+  color: #92400e;
+}
+
+.ad-salesmen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.ad-salesman-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ad-salesman-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+}
+
+.ad-salesman-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ad-mini-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--gray-100);
+}
+
+.ad-mini-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--gray-50);
+  border-radius: 10px;
+}
+
+.ad-mini-card strong {
+  font-size: 16px;
+  color: var(--gray-800);
+}
+
+.ad-mini-card span {
+  font-size: 11px;
+  color: var(--gray-500);
+}
+
+.ad-footnote {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--gray-400);
+  font-style: italic;
+}
+
+.ad-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-left: 6px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ad-debtors-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.ad-debtor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  background: var(--gray-50);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.ad-debtor-amount {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ef4444;
+}
+
+.ad-reminder-btn {
+  margin-top: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 640px) {
   .page-header {

@@ -417,8 +417,48 @@ export interface SalesmanDashboardSummary {
   };
 }
 
+export interface AdminDashboardSummary {
+  fyLabel: string;
+  summary: {
+    toCollect: number;
+    customersOwingCount: number;
+    advanceHeld: number;
+    toPay: number;
+    unpaidPurchaseCount: number;
+    netCashPosition: number;
+    todayCollection: number;
+  };
+  monthLabel: string;
+  monthSalesTotal: number;
+  monthPurchasesTotal: number;
+  monthExpensesTotal: number;
+  fySalesTotal: number;
+  fyStartDate: string;
+  monthlyChart: { label: string; amount: number }[];
+  lastSale: { customerName: string; amount: number; daysSince: number } | null;
+  topSalesmen: { id: string; name: string; latest5Total: number; sharePct: number }[];
+  attendance: { present: number; total: number };
+  expensesToApproveCount: number;
+  latestInvoices: {
+    id: string;
+    customerName: string;
+    salesmanName: string;
+    saleDate: string;
+    amount: number;
+    paymentStatus: string;
+  }[];
+  outOfStock: {
+    count: number;
+    totalWarehouseUnits: number;
+    productCount: number;
+    items: { productId: string; name: string; unit: string }[];
+  };
+  topDebtors: { id: string; name: string; phone: string; due: number; lastBillDate: string | null; daysSince: number | null }[];
+}
+
 export const dashboardApi = {
   getSalesmanSummary: () => apiRequest<SalesmanDashboardSummary>('/dashboard/salesman-summary'),
+  getAdminSummary: () => apiRequest<AdminDashboardSummary>('/dashboard/admin-summary'),
 };
 
 // ==================== PAYMENTS API ====================
