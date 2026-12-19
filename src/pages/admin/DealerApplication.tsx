@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { Download, Eraser, Upload, Camera, Share2, Plus, ArrowLeft, Eye, Edit2, CheckCircle, XCircle, Trash2, Clock, Loader2 } from 'lucide-react';
+import { Download, Eraser, Upload, Camera, Share2, Plus, ArrowLeft, Eye, Edit2, CheckCircle, XCircle, Trash2, Clock, Loader2, ArrowRightLeft } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { useStore } from '../../store/useStore';
@@ -52,10 +52,10 @@ const statusBadge = (status: DealerApplicationStatus) => {
 };
 
 export function DealerApplication() {
-  const { currentUser } = useStore();
+  const { currentUser, users, fetchUsers } = useStore();
   const salesmanName = currentUser?.name || '';
   const isAdmin = currentUser?.dataScope === 'all';
-  const isManager = currentUser?.dataScope === 'own_branch';
+  const isManager = currentUser?.dataScope === 'own_branch' || currentUser?.dataScope === 'own_team';
   const canEditApp = (app: DealerAppType) =>
     app.status !== 'approved' && (app.userId === currentUser?.id || isAdmin || isManager);
 
@@ -72,6 +72,12 @@ export function DealerApplication() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [rejectingId, setRejectingId] = useState<string>('');
   const [rejectionReason, setRejectionReason] = useState('');
+
+  // Reassign modal — for handing a departed employee's client applications
+  // to someone still active, since the form can't just be resubmitted.
+  const [showReassignModal, setShowReassignModal] = useState(false);
+  const [reassigningApp, setReassigningApp] = useState<DealerAppType | null>(null);
+  const [reassignToUserId, setReassignToUserId] = useState('');
 
   // Form state
   const [form, setForm] = useState({ ...emptyForm });
@@ -102,6 +108,13 @@ export function DealerApplication() {
   };
 
   useEffect(() => { loadApplications(); }, [statusFilter]);
+
+  // Need the employee list to offer reassignment targets — only admins/
+  // managers ever see that control, so only fetch it for them.
+  useEffect(() => {
+    if (isAdmin || isManager) fetchUsers().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Form helpers
   const set = (key: keyof typeof form, value: string) => setForm(p => ({ ...p, [key]: value }));
@@ -340,6 +353,28 @@ export function DealerApplication() {
     }
   };
 
+  // Reassign
+  const openReassignModal = (app: DealerAppType) => {
+    setReassigningApp(app);
+    setReassignToUserId('');
+    setShowReassignModal(true);
+  };
+  const handleReassign = async () => {
+    if (!reassigningApp || !reassignToUserId) {
+      alert('Please select who this should be reassigned to');
+      return;
+    }
+    try {
+      await dealerApplicationsApi.reassign(reassigningApp.id, reassignToUserId);
+      setShowReassignModal(false);
+      alert('Application reassigned');
+      if (viewMode === 'view') goToList();
+      else loadApplications();
+    } catch (err: any) {
+      alert(err.message || 'Failed to reassign');
+    }
+  };
+
   // Delete
   const handleDelete = async (id: string) => {
     if (!confirm('Are you sure you want to delete this application?')) return;
@@ -420,7 +455,7 @@ export function DealerApplication() {
                   <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Date</th>
                   <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Firm Name</th>
                   <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Mobile</th>
-                  {isAdmin && <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Submitted By</th>}
+                  {(isAdmin || isManager) && <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Submitted By</th>}
                   <th style={{ padding: '10px 12px', textAlign: 'left', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Status</th>
                   <th style={{ padding: '10px 12px', textAlign: 'center', borderBottom: '2px solid #e0e0e0', fontSize: 13 }}>Actions</th>
                 </tr>
@@ -433,7 +468,7 @@ export function DealerApplication() {
                     </td>
                     <td style={{ padding: '10px 12px', fontSize: 13, fontWeight: 600 }}>{app.firmName}</td>
                     <td style={{ padding: '10px 12px', fontSize: 13 }}>{app.mobile || '-'}</td>
-                    {isAdmin && (
+                    {(isAdmin || isManager) && (
                       <td style={{ padding: '10px 12px', fontSize: 13 }}>
                         {app.user?.name || '-'}
                         {app.user?.employeeCode && <span style={{ color: '#888', fontSize: 11 }}> ({app.user.employeeCode})</span>}
@@ -463,6 +498,12 @@ export function DealerApplication() {
                               <XCircle size={14} />
                             </button>
                           </>
+                        )}
+                        {(isAdmin || isManager) && (
+                          <button className="btn btn-sm" onClick={() => openReassignModal(app)} title="Reassign to another employee"
+                            style={{ background: '#ede7f6', color: '#5e35b1', border: '1px solid #b39ddb' }}>
+                            <ArrowRightLeft size={14} />
+                          </button>
                         )}
                         {(app.status === 'pending' && (app.userId === currentUser?.id || isAdmin)) && (
                           <button className="btn btn-sm" onClick={() => handleDelete(app.id)} title="Delete"
@@ -495,6 +536,35 @@ export function DealerApplication() {
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button className="btn btn-secondary" onClick={() => setShowRejectModal(false)}>Cancel</button>
                 <button className="btn btn-primary" onClick={handleReject} style={{ background: '#c62828', borderColor: '#c62828' }}>Reject</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Reassign Modal */}
+        {showReassignModal && reassigningApp && (
+          <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+            <div style={{ background: '#fff', borderRadius: 12, padding: 24, maxWidth: 450, width: '90%' }}>
+              <h3 style={{ marginBottom: 4 }}>Reassign Application</h3>
+              <p style={{ fontSize: 13, color: '#666', marginBottom: 12 }}>
+                {reassigningApp.firmName} — currently with {reassigningApp.user?.name || 'unknown'}. Pick who should take it over (e.g. after that employee has left).
+              </p>
+              <select
+                className="form-select"
+                value={reassignToUserId}
+                onChange={e => setReassignToUserId(e.target.value)}
+                style={{ width: '100%', marginBottom: 12 }}
+              >
+                <option value="">Select employee...</option>
+                {users
+                  .filter(u => u.isActive !== false && u.id !== reassigningApp.userId)
+                  .map(u => (
+                    <option key={u.id} value={u.id}>{u.name}{u.employeeCode ? ` (${u.employeeCode})` : ''}</option>
+                  ))}
+              </select>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button className="btn btn-secondary" onClick={() => setShowReassignModal(false)}>Cancel</button>
+                <button className="btn btn-primary" onClick={handleReassign} style={{ background: DCS_GREEN, borderColor: DCS_GREEN }}>Reassign</button>
               </div>
             </div>
           </div>

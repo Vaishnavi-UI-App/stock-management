@@ -5217,6 +5217,45 @@ app.put('/api/dealer-applications/:id/reject', authMiddleware, requirePermission
   }
 });
 
+// Reassign a dealer application to a different (active) employee — for when
+// the salesman who submitted it leaves the company, so their clients don't
+// become stuck (the form can't be resubmitted for the same client) and stay
+// reachable by whoever picks up that relationship next.
+app.put('/api/dealer-applications/:id/reassign', authMiddleware, requirePermission('dealerApplication', 'edit'), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { newUserId } = req.body;
+
+    if (!newUserId) {
+      return res.status(400).json({ error: 'newUserId is required' });
+    }
+
+    const existing = await prisma.dealerApplication.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Dealer application not found' });
+    }
+
+    const newOwner = await prisma.user.findUnique({ where: { id: newUserId } });
+    if (!newOwner || !newOwner.isActive) {
+      return res.status(400).json({ error: 'New owner must be an existing, active employee' });
+    }
+
+    const application = await prisma.dealerApplication.update({
+      where: { id },
+      data: { userId: newUserId },
+      include: {
+        user: { select: { id: true, name: true, email: true, employeeCode: true, branchId: true } }
+      }
+    });
+
+    createAuditLog(req.user.id, 'REASSIGN', 'DealerApplication', id, { userId: existing.userId }, { userId: newUserId, firmName: application.firmName }, req.ip);
+
+    res.json(application);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Helper function to calculate distance between two GPS points (Haversine formula)
 function calculateDistance(lat1, lon1, lat2, lon2) {
   const R = 6371; // Earth's radius in km

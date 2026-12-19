@@ -769,6 +769,12 @@ export const dealerApplicationsApi = {
       method: 'PUT',
       body: JSON.stringify({ rejectionReason }),
     }),
+
+  reassign: (id: string, newUserId: string) =>
+    apiRequest<any>(`/dealer-applications/${id}/reassign`, {
+      method: 'PUT',
+      body: JSON.stringify({ newUserId }),
+    }),
 };
 
 // ==================== GPS TRACKING API ====================
