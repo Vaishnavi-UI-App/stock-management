@@ -439,6 +439,7 @@ export interface AdminDashboardSummary {
   topSalesmen: { id: string; name: string; latest5Total: number; sharePct: number }[];
   attendance: { present: number; total: number };
   expensesToApproveCount: number;
+  teamToday: { present: number; total: number; onRoute: number; toApprove: number };
   latestInvoices: {
     id: string;
     customerName: string;

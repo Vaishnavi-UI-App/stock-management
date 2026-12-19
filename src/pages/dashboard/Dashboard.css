@@ -140,6 +140,15 @@
   gap: 20px;
 }
 
+/* Grid items default to min-width: auto, which lets a wide child (a table)
+   stretch the track and force page-level horizontal scroll instead of
+   scrolling within its own .table-container. This resets that so overflow
+   stays contained exactly where .table-container already handles it. */
+.dashboard-grid > .card,
+.stats-grid > .stat-card {
+  min-width: 0;
+}
+
 /* ===== Cards ===== */
 .card {
   border-radius: 16px;
@@ -745,6 +754,58 @@
   justify-content: center;
 }
 
+.ad-header-icons {
+  display: none;
+}
+
+.ad-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ad-quick-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.ad-quick-action {
+  flex: 1;
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+.ad-quick-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ad-mobile-action-bar {
+  display: none;
+}
+
 /* ===== Manager Dashboard ===== */
 .md-header {
   display: flex;
@@ -871,6 +932,93 @@
 
   .dashboard-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ad-header-icons {
+    display: flex;
+    gap: 8px;
+    position: absolute;
+    top: 22px;
+    right: 20px;
+  }
+
+  .ad-desktop-actions {
+    display: none;
+  }
+
+  .ad-quick-action {
+    min-width: 0;
+  }
+
+  .ad-mobile-action-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    padding: 10px 16px;
+    background: var(--white);
+    border-top: 1px solid var(--gray-200);
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+    z-index: 185;
+  }
+
+  .ad-mobile-action-bar .btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .ad-fab {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+  }
+
+  .dashboard {
+    padding-bottom: 76px;
+  }
+
+  /* overflow-x: auto on .table-container only activates once the element
+     actually has a width narrower than its content — without a cap, every
+     ancestor up to .main-content just grows to fit a wide table instead,
+     forcing the whole page to scroll horizontally. Wide tables (Team
+     performance, Latest sale invoices, My current stock, ...) only appear
+     on these dashboards, so this is scoped here rather than changed
+     globally for every .table-container in the app. */
+  .dashboard .table-container {
+    max-width: 100%;
+  }
+
+  /* Manager/Salesman dashboards: their header action buttons become a
+     sticky bottom bar on mobile too, same treatment as the admin one,
+     without needing admin's separate icon-row/FAB machinery. Admin's own
+     actions already opt out via .ad-desktop-actions, hidden above. */
+  .page-header .sd-header-actions:not(.ad-desktop-actions) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    padding: 10px 16px;
+    background: var(--white);
+    border-top: 1px solid var(--gray-200);
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+    z-index: 185;
+  }
+
+  .page-header .sd-header-actions:not(.ad-desktop-actions) .btn {
+    flex: 1;
+    justify-content: center;
   }
 
   .sale-item {

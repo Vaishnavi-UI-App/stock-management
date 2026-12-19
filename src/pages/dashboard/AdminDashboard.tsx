@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { IndianRupee, Wallet, Landmark, PiggyBank, MessageCircle } from 'lucide-react';
+import {
+  IndianRupee, Wallet, Landmark, PiggyBank, MessageCircle, Search, Bell,
+  Clock, Navigation, Receipt, BarChart3, Plus,
+} from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { dashboardApi, type AdminDashboardSummary } from '../../services/api';
 import { format } from 'date-fns';
@@ -64,11 +67,34 @@ export function AdminDashboard() {
           <h1>{getGreeting()}, {currentUser?.name}</h1>
           {outOfStockBits && <p className="ad-subtitle">{outOfStockBits}</p>}
         </div>
-        <div className="sd-header-actions">
+        <div className="ad-header-icons">
+          <button className="ad-icon-btn" onClick={() => navigate('/customer-ledger')} title="Search"><Search size={18} /></button>
+          <button className="ad-icon-btn" onClick={() => navigate('/notifications')} title="Notifications"><Bell size={18} /></button>
+        </div>
+        <div className="sd-header-actions ad-desktop-actions">
           <button className="btn btn-secondary" onClick={() => navigate('/accounts')}>Payment in</button>
           <button className="btn btn-secondary" onClick={() => navigate('/purchases')}>+ Purchase</button>
           <button className="btn btn-primary sd-new-order" onClick={() => navigate('/create-bill')}>+ Sale Invoice</button>
         </div>
+      </div>
+
+      <div className="ad-quick-actions">
+        <button className="ad-quick-action" onClick={() => navigate('/attendance-management')}>
+          <span className="ad-quick-icon" style={{ background: 'rgba(34, 197, 94, 0.12)', color: '#16a34a' }}><Clock size={20} /></span>
+          Attendance
+        </button>
+        <button className="ad-quick-action" onClick={() => navigate('/route-tracking')}>
+          <span className="ad-quick-icon" style={{ background: 'rgba(37, 99, 235, 0.12)', color: '#2563eb' }}><Navigation size={20} /></span>
+          Route tracking
+        </button>
+        <button className="ad-quick-action" onClick={() => navigate('/expenditures')}>
+          <span className="ad-quick-icon" style={{ background: 'rgba(245, 158, 11, 0.12)', color: '#e65100' }}><Receipt size={20} /></span>
+          Expenses
+        </button>
+        <button className="ad-quick-action" onClick={() => navigate('/reports')}>
+          <span className="ad-quick-icon" style={{ background: 'rgba(139, 92, 246, 0.12)', color: '#7c3aed' }}><BarChart3 size={20} /></span>
+          Reports
+        </button>
       </div>
 
       <div className="stats-grid">
@@ -179,14 +205,25 @@ export function AdminDashboard() {
           ) : (
             <div className="empty-state"><p>No salesmen yet.</p></div>
           )}
-          <div className="ad-mini-cards">
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h3>Team today</h3>
+            <button className="sd-link-btn" onClick={() => navigate('/attendance-management')}>Attendance</button>
+          </div>
+          <div className="ad-mini-cards" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
             <div className="ad-mini-card">
-              <strong>{data.attendance.present}/{data.attendance.total}</strong>
-              <span>Present today</span>
+              <strong>{data.teamToday.present}/{data.teamToday.total}</strong>
+              <span>Present</span>
             </div>
             <div className="ad-mini-card">
-              <strong>{data.expensesToApproveCount}</strong>
-              <span>Expenses to approve</span>
+              <strong>{data.teamToday.onRoute}</strong>
+              <span>On route</span>
+            </div>
+            <div className="ad-mini-card">
+              <strong>{data.teamToday.toApprove}</strong>
+              <span>To approve</span>
             </div>
           </div>
         </div>
@@ -275,6 +312,13 @@ export function AdminDashboard() {
         ) : (
           <div className="empty-state"><p>No outstanding dues. 🎉</p></div>
         )}
+      </div>
+
+      {/* Mobile-only sticky action bar — desktop uses the header buttons instead */}
+      <div className="ad-mobile-action-bar">
+        <button className="btn btn-secondary" onClick={() => navigate('/accounts')}>↓ Payment in</button>
+        <button className="ad-fab" onClick={() => navigate('/purchases')} title="New Purchase"><Plus size={22} /></button>
+        <button className="btn btn-primary sd-new-order" onClick={() => navigate('/create-bill')}>+ Sale Invoice</button>
       </div>
     </div>
   );

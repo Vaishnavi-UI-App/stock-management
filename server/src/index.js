@@ -2467,6 +2467,8 @@ app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const todayStart = new Date(todayStr + 'T00:00:00.000Z');
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setUTCDate(tomorrowStart.getUTCDate() + 1);
     // Indian financial year: Apr 1 - Mar 31.
     const fyStartYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
     const fyStart = new Date(fyStartYear, 3, 1);
@@ -2524,12 +2526,17 @@ app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
     const topSalesmen = salesmenWithTotals.slice(0, 5);
     const maxSalesmanTotal = Math.max(1, ...topSalesmen.map(s => s.latest5Total));
 
-    // ---- Attendance today / expenses to approve ----
-    const [totalActiveEmployees, presentToday, expensesToApproveCount] = await Promise.all([
+    // ---- Attendance today / expenses to approve / company-wide "to approve" ----
+    const [totalActiveEmployees, presentToday, expensesToApproveCount, onRouteCount, pendingLeavesCount, pendingOrdersCount, pendingDealerAppsCount] = await Promise.all([
       prisma.user.count({ where: { isActive: true } }),
       prisma.attendance.count({ where: { date: { gte: todayStart }, status: { in: ['present', 'half_day', 'late'] } } }),
       prisma.expenditure.count({ where: { status: 'pending' } }),
+      prisma.customerVisit.count({ where: { visitDate: { gte: todayStart, lt: tomorrowStart }, checkOutTime: null } }),
+      prisma.leaveRequest.count({ where: { status: 'pending' } }),
+      prisma.order.count({ where: { orderStatus: 'pending' } }),
+      prisma.dealerApplication.count({ where: { status: 'pending' } }),
     ]);
+    const toApproveCount = expensesToApproveCount + pendingLeavesCount + pendingOrdersCount + pendingDealerAppsCount;
 
     // ---- Latest sale invoices ----
     const latestInvoices = monthSales.slice(0, 5).length === 5
@@ -2572,6 +2579,7 @@ app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
       topSalesmen: topSalesmen.map(s => ({ ...s, sharePct: Math.round((s.latest5Total / maxSalesmanTotal) * 100) })),
       attendance: { present: presentToday, total: totalActiveEmployees },
       expensesToApproveCount,
+      teamToday: { present: presentToday, total: totalActiveEmployees, onRoute: onRouteCount, toApprove: toApproveCount },
       latestInvoices: latestInvoices.map(s => ({
         id: s.id, customerName: s.customerName, salesmanName: s.salesman?.name || '-',
         saleDate: s.saleDate, amount: s.finalAmount, paymentStatus: s.paymentStatus,

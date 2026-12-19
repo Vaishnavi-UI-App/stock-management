@@ -254,6 +254,12 @@
 /* Main Content */
 .main-content {
   flex: 1;
+  /* Flex items default to min-width: auto, which lets a wide descendant
+     (e.g. a table inside overflow-x: auto) force this wider than the
+     viewport instead of shrinking and letting that descendant scroll
+     internally as intended. This is the actual fix; .table-container's
+     own max-width: 100% alone can't work without it. */
+  min-width: 0;
   margin-left: 280px;
   padding: 24px;
   min-height: 100vh;
@@ -283,6 +289,11 @@
   z-index: 1;
 }
 
+/* Mobile bottom tab bar */
+.mobile-bottom-nav {
+  display: none;
+}
+
 /* Responsive */
 @media (max-width: 1024px) {
   .sidebar {
@@ -308,10 +319,46 @@
   .main-content {
     margin-left: 0;
     padding-top: 76px;
+    padding-bottom: 76px;
   }
 
   .main-content::before {
     left: 0;
+  }
+
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: var(--white);
+    border-top: 1px solid var(--gray-200);
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+    z-index: 190;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  .bottom-nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: var(--gray-500);
+    font-size: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    padding: 6px 0;
+  }
+
+  .bottom-nav-item.active {
+    color: var(--primary);
   }
 }
 
@@ -319,6 +366,7 @@
   .main-content {
     padding: 16px;
     padding-top: 76px;
+    padding-bottom: 76px;
   }
 
   .sidebar {

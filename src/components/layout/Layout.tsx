@@ -21,6 +21,8 @@ import {
   Send,
   Navigation,
   Handshake,
+  UsersRound,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { useLanguage } from '../../i18n/useLanguage';
@@ -212,6 +214,32 @@ export function Layout({ children }: LayoutProps) {
       <main className="main-content">
         {children}
       </main>
+
+      {/* Mobile bottom tab bar — "More" opens the same sidebar overlay as the
+          hamburger button above, so every existing nav item stays reachable
+          without re-deciding where each of them belongs. */}
+      <nav className="mobile-bottom-nav">
+        <Link to="/dashboard" className={`bottom-nav-item ${location.pathname === '/dashboard' ? 'active' : ''}`}>
+          <LayoutDashboard size={20} />
+          <span>Dashboard</span>
+        </Link>
+        <Link to="/customer-ledger" className={`bottom-nav-item ${location.pathname === '/customer-ledger' ? 'active' : ''}`}>
+          <Handshake size={20} />
+          <span>Parties</span>
+        </Link>
+        <Link to="/products" className={`bottom-nav-item ${location.pathname === '/products' ? 'active' : ''}`}>
+          <Package size={20} />
+          <span>Items</span>
+        </Link>
+        <Link to="/users" className={`bottom-nav-item ${location.pathname === '/users' ? 'active' : ''}`}>
+          <UsersRound size={20} />
+          <span>Team</span>
+        </Link>
+        <button className="bottom-nav-item" onClick={() => setSidebarOpen(true)}>
+          <MoreHorizontal size={20} />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }
