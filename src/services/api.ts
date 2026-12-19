@@ -361,6 +361,66 @@ export const customersApi = {
   getWithAdvance: () => apiRequest<any[]>('/customers/advance/all'),
 };
 
+// ==================== DASHBOARD API ====================
+
+export interface SalesmanDashboardSummary {
+  target: number | null;
+  monthAchieved: number;
+  daysLeftInMonth: number;
+  todaySales: { amount: number; orderCount: number; vsDailyAvgPct: number | null };
+  collectionsDue: { total: number; overdue30Plus: number; customerCount: number };
+  stockWithMe: { value: number; lowStockCount: number; totalUnits: number; productCount: number };
+  salesChart: {
+    weeks: { label: string; amount: number }[];
+    neededPerWeek: number | null;
+    ordersCount: number;
+    avgOrder: number;
+    bestSeller: string | null;
+  };
+  todaysVisits: {
+    id: string;
+    customerName: string;
+    location: string | null;
+    checkInTime: string;
+    checkOutTime: string | null;
+    outcome: string | null;
+    orderId: string | null;
+    amountCollected: number | null;
+    inProgress: boolean;
+  }[];
+  recentOrders: {
+    id: string;
+    orderNumber: string;
+    customerName: string;
+    itemCount: number;
+    amount: number;
+    status: string;
+  }[];
+  paymentsToCollect: { customerId: string; name: string; amount: number; daysOverdue: number }[];
+  currentStock: {
+    productId: string;
+    productName: string;
+    unit: string;
+    inHand: number;
+    soldThisMonth: number;
+    level: 'low' | 'good';
+  }[];
+  monthSummary: {
+    attendanceDaysPresent: number;
+    attendanceDaysTotal: number;
+    dealerVisits: number;
+    avgVisitsPerDay: number;
+    expensesTotal: number;
+    expensesPendingAmount: number;
+    newDealers: number;
+    newDealersPending: number;
+  };
+}
+
+export const dashboardApi = {
+  getSalesmanSummary: () => apiRequest<SalesmanDashboardSummary>('/dashboard/salesman-summary'),
+};
+
 // ==================== PAYMENTS API ====================
 
 export const paymentsApi = {

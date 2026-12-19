@@ -62,6 +62,8 @@ export interface User {
   bloodGroup?: string;
   emergencyContact?: string;
   monthlySalary?: number;
+  // Admin-settable monthly sales target (₹), shown on the salesman dashboard
+  monthlyTarget?: number;
   // Bank Details
   bankName?: string;
   bankAccountNo?: string;

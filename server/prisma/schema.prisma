@@ -130,6 +130,10 @@ model User {
   manager          User?    @relation("UserManager", fields: [managerId], references: [id], onDelete: SetNull)
   teamMembers      User[]   @relation("UserManager")
 
+  // Admin-settable monthly sales target (₹) for the salesman dashboard's
+  // target-vs-achieved card. Null = no target set, card is hidden.
+  monthlyTarget    Float?
+
   // Relations
   salesmanStocks SalesmanStock[]
   sales          Sale[]

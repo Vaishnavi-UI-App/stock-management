@@ -17,6 +17,7 @@ import { useStore } from '../../store/useStore';
 import { paymentsApi } from '../../services/api';
 import { format } from 'date-fns';
 import { useLanguage } from '../../i18n/useLanguage';
+import { SalesmanDashboard } from './SalesmanDashboard';
 import './Dashboard.css';
 
 function getGreeting(): { text: string; icon: typeof Sun } {
@@ -64,6 +65,13 @@ export function Dashboard() {
         .catch(err => console.error('Failed to fetch payment summary:', err));
     }
   }, [dataScope]);
+
+  // Salesmen get a dedicated, much richer dashboard (targets, today's sales,
+  // collections due, today's visits, recent orders, current stock, ...) —
+  // see SalesmanDashboard.tsx. Everything below here is admin/branch/team only.
+  if (dataScope === 'own_records') {
+    return <SalesmanDashboard />;
+  }
 
   // Calculate stats based on data scope
   const getStats = () => {
@@ -193,50 +201,6 @@ export function Dashboard() {
       ];
     }
 
-    if (dataScope === 'own_records') {
-      const myStock = salesmanStock.filter(ss => ss.salesmanId === currentUser?.id);
-      const totalItems = myStock.reduce((sum, ss) => sum + ss.quantity, 0);
-      const mySales = sales.filter(s => s.salesmanId === currentUser?.id);
-      const totalSalesAmount = mySales.reduce((sum, s) => sum + s.finalAmount, 0);
-      const thisMonthSales = mySales.filter(s => {
-        const saleDate = new Date(s.saleDate);
-        const now = new Date();
-        return saleDate.getMonth() === now.getMonth() && saleDate.getFullYear() === now.getFullYear();
-      });
-      const thisMonthAmount = thisMonthSales.reduce((sum, s) => sum + s.finalAmount, 0);
-
-      return [
-        {
-          label: t.productsWithMe,
-          value: myStock.length,
-          icon: Package,
-          color: '#2563eb',
-          bgColor: 'rgba(37, 99, 235, 0.1)',
-        },
-        {
-          label: t.totalItems,
-          value: totalItems,
-          icon: Package,
-          color: '#8b5cf6',
-          bgColor: 'rgba(139, 92, 246, 0.1)',
-        },
-        {
-          label: t.totalSales,
-          value: `₹${totalSalesAmount.toLocaleString()}`,
-          icon: IndianRupee,
-          color: '#22c55e',
-          bgColor: 'rgba(34, 197, 94, 0.1)',
-        },
-        {
-          label: t.thisMonth,
-          value: `₹${thisMonthAmount.toLocaleString()}`,
-          icon: TrendingUp,
-          color: '#f59e0b',
-          bgColor: 'rgba(245, 158, 11, 0.1)',
-        },
-      ];
-    }
-
     return [];
   };
 
@@ -245,8 +209,6 @@ export function Dashboard() {
 
     if (dataScope === 'own_branch') {
       filteredSales = sales.filter(s => s.branchId === currentUser?.branchId);
-    } else if (dataScope === 'own_records') {
-      filteredSales = sales.filter(s => s.salesmanId === currentUser?.id);
     }
 
     return filteredSales
@@ -365,39 +327,6 @@ export function Dashboard() {
             ) : (
               <div className="empty-state">
                 <p>All stock levels are good!</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {dataScope === 'own_records' && (
-          <div className="card my-stock">
-            <div className="card-header">
-              <h3>{t.myCurrentStock}</h3>
-              <Package size={20} />
-            </div>
-            {salesmanStock.filter(ss => ss.salesmanId === currentUser?.id).length > 0 ? (
-              <div className="stock-list">
-                {salesmanStock
-                  .filter(ss => ss.salesmanId === currentUser?.id)
-                  .map((ss) => {
-                    const product = getProductById(ss.productId);
-                    return (
-                      <div className="stock-item" key={ss.id}>
-                        <div className="stock-info">
-                          <span className="stock-name">{product?.name}</span>
-                          <span className="stock-location">₹{product?.price} {t.perUnit} {product?.unit}</span>
-                        </div>
-                        <div className="stock-qty">
-                          {ss.quantity} {product?.unit}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            ) : (
-              <div className="empty-state">
-                <p>{t.noProductsWithYou}. {t.takeProductsFromBranch}.</p>
               </div>
             )}
           </div>

@@ -41,6 +41,7 @@ export function Users() {
     bloodGroup: '',
     emergencyContact: '',
     monthlySalary: '',
+    monthlyTarget: '',
     bankName: '',
     bankAccountNo: '',
     bankAccountHolder: '',
@@ -118,6 +119,7 @@ export function Users() {
           bloodGroup: user.bloodGroup || '',
           emergencyContact: user.emergencyContact || '',
           monthlySalary: user.monthlySalary?.toString() || '',
+          monthlyTarget: user.monthlyTarget?.toString() || '',
           bankName: user.bankName || '',
           bankAccountNo: user.bankAccountNo || '',
           bankAccountHolder: user.bankAccountHolder || '',
@@ -162,6 +164,7 @@ export function Users() {
         bloodGroup: '',
         emergencyContact: '',
         monthlySalary: '',
+        monthlyTarget: '',
         bankName: '',
         bankAccountNo: '',
         bankAccountHolder: '',
@@ -225,6 +228,7 @@ export function Users() {
       bloodGroup: formData.bloodGroup || undefined,
       emergencyContact: formData.emergencyContact || undefined,
       monthlySalary: formData.monthlySalary ? parseFloat(formData.monthlySalary) : undefined,
+      monthlyTarget: formData.monthlyTarget ? parseFloat(formData.monthlyTarget) : undefined,
       bankName: formData.bankName || undefined,
       bankAccountNo: formData.bankAccountNo || undefined,
       bankAccountHolder: formData.bankAccountHolder || undefined,
@@ -801,6 +805,20 @@ export function Users() {
                       value={formData.monthlySalary}
                       onChange={(e) => setFormData({ ...formData, monthlySalary: e.target.value })}
                       placeholder="25000"
+                      min="0"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-row">
+                  <div className="form-group">
+                    <label className="form-label">Monthly Sales Target (₹)</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={formData.monthlyTarget}
+                      onChange={(e) => setFormData({ ...formData, monthlyTarget: e.target.value })}
+                      placeholder="e.g. 300000"
                       min="0"
                     />
                   </div>

@@ -442,7 +442,7 @@ app.post('/api/users', authMiddleware, requirePermission('users', 'create'), asy
       'name', 'email', 'phone', 'roleId', 'branchId', 'managerId',
       'profilePhoto', 'employeeCode', 'aadharCard', 'aadharCardDoc',
       'panCard', 'panCardDoc', 'bloodGroup', 'emergencyContact',
-      'monthlySalary', 'bankName', 'bankAccountNo', 'bankAccountHolder',
+      'monthlySalary', 'monthlyTarget', 'bankName', 'bankAccountNo', 'bankAccountHolder',
       'bankIfscCode', 'bankBranchName', 'bankPassbookDoc',
       'dateOfJoining', 'pfNo', 'esicNo', 'uanNo', 'licenseNo',
       'medicalInsurance', 'designation', 'location',
@@ -482,7 +482,7 @@ app.post('/api/users', authMiddleware, requirePermission('users', 'create'), asy
     }
 
     // Convert numeric fields from string if needed
-    const numericFields = ['monthlySalary', 'basicSalary', 'houseRentAllowance', 'conveyanceAllowance',
+    const numericFields = ['monthlySalary', 'monthlyTarget', 'basicSalary', 'houseRentAllowance', 'conveyanceAllowance',
       'medicalAllowance', 'uniformAllowance', 'educationAllowance', 'ltaAllowance', 'specialAllowance', 'pfDeduction'];
     for (const field of numericFields) {
       if (cleanData[field] !== undefined && cleanData[field] !== null) {
@@ -546,7 +546,7 @@ app.put('/api/users/:id', authMiddleware, requirePermission('users', 'edit'), as
       'name', 'email', 'phone', 'roleId', 'branchId', 'managerId',
       'profilePhoto', 'employeeCode', 'aadharCard', 'aadharCardDoc',
       'panCard', 'panCardDoc', 'bloodGroup', 'emergencyContact',
-      'monthlySalary', 'bankName', 'bankAccountNo', 'bankAccountHolder',
+      'monthlySalary', 'monthlyTarget', 'bankName', 'bankAccountNo', 'bankAccountHolder',
       'bankIfscCode', 'bankBranchName', 'bankPassbookDoc',
       'dateOfJoining', 'pfNo', 'esicNo', 'uanNo', 'licenseNo',
       'medicalInsurance', 'designation', 'location',
@@ -597,7 +597,7 @@ app.put('/api/users/:id', authMiddleware, requirePermission('users', 'edit'), as
     }
 
     // Convert numeric fields
-    const numericFields = ['monthlySalary', 'basicSalary', 'houseRentAllowance', 'conveyanceAllowance',
+    const numericFields = ['monthlySalary', 'monthlyTarget', 'basicSalary', 'houseRentAllowance', 'conveyanceAllowance',
       'medicalAllowance', 'uniformAllowance', 'educationAllowance', 'ltaAllowance', 'specialAllowance', 'pfDeduction'];
     for (const field of numericFields) {
       if (cleanData[field] !== undefined && cleanData[field] !== null) {
@@ -2271,6 +2271,178 @@ app.get('/api/payments/summary', authMiddleware, async (req, res) => {
       customersWithOutstanding,
       customersWithAdvance,
       todayCollections: todayPayments._sum.amount || 0
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Threshold below which a salesman's held stock for a product is "running low".
+const SALESMAN_LOW_STOCK_THRESHOLD = 10;
+
+// One aggregated call for the salesman's own rich dashboard — target
+// progress, today's sales, collections due, stock on hand, this month's
+// sales trend, today's visits (from the existing check-in system — there's
+// no separate "planned route" feature, so this reflects actual check-ins,
+// not a pre-planned stop list), recent orders, payments to collect, current
+// stock levels, and a month-to-date summary. Always scoped to the caller —
+// this is a personal dashboard, not a report.
+app.get('/api/dashboard/salesman-summary', authMiddleware, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const daysInMonth = Math.round((startOfNextMonth - startOfMonth) / (1000 * 60 * 60 * 24));
+    const dayOfMonth = now.getDate();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStart = new Date(todayStr + 'T00:00:00.000Z');
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setUTCDate(tomorrowStart.getUTCDate() + 1);
+
+    const monthSales = await prisma.sale.findMany({
+      where: { salesmanId: userId, saleDate: { gte: startOfMonth } },
+      include: { items: true },
+      orderBy: { saleDate: 'asc' }
+    });
+
+    const monthTotal = monthSales.reduce((s, x) => s + x.finalAmount, 0);
+    const todaySales = monthSales.filter(s => new Date(s.saleDate) >= todayStart && new Date(s.saleDate) < tomorrowStart);
+    const todayTotal = todaySales.reduce((s, x) => s + x.finalAmount, 0);
+    const dailyAvgSoFar = dayOfMonth > 1 ? (monthTotal - todayTotal) / (dayOfMonth - 1) : null;
+    const vsDailyAvgPct = dailyAvgSoFar ? Math.round(((todayTotal - dailyAvgSoFar) / dailyAvgSoFar) * 100) : null;
+
+    // Weekly buckets (week 1 = days 1-7, week 2 = 8-14, ...), up to 5 weeks.
+    const weekBuckets = [0, 0, 0, 0, 0];
+    for (const s of monthSales) {
+      const d = new Date(s.saleDate).getDate();
+      weekBuckets[Math.min(4, Math.floor((d - 1) / 7))] += s.finalAmount;
+    }
+    const totalWeeksInMonth = Math.ceil(daysInMonth / 7);
+    const salesChartWeeks = weekBuckets.slice(0, totalWeeksInMonth).map((amount, i) => ({ label: `Week ${i + 1}`, amount }));
+
+    // Best seller this month, by quantity.
+    const qtyByProduct = new Map();
+    for (const s of monthSales) {
+      for (const item of s.items) {
+        qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) || 0) + item.quantity);
+      }
+    }
+    let bestProductId = null, bestQty = 0;
+    for (const [pid, qty] of qtyByProduct.entries()) {
+      if (qty > bestQty) { bestQty = qty; bestProductId = pid; }
+    }
+    const bestSeller = bestProductId ? (await prisma.product.findUnique({ where: { id: bestProductId } }))?.name || null : null;
+
+    const target = req.user.monthlyTarget || null;
+    const weeksLeft = Math.max(1, totalWeeksInMonth - Math.floor((dayOfMonth - 1) / 7));
+    const neededPerWeek = target ? Math.round(Math.max(0, target - monthTotal) / weeksLeft) : null;
+
+    const myStock = await prisma.salesmanStock.findMany({ where: { salesmanId: userId }, include: { product: true } });
+    const stockValue = myStock.reduce((s, x) => s + x.quantity * (x.product?.price || 0), 0);
+    const stockUnits = myStock.reduce((s, x) => s + x.quantity, 0);
+    const lowStockCount = myStock.filter(x => x.quantity < SALESMAN_LOW_STOCK_THRESHOLD).length;
+
+    const soldThisMonthByProduct = new Map();
+    for (const s of monthSales) {
+      for (const item of s.items) {
+        soldThisMonthByProduct.set(item.productId, (soldThisMonthByProduct.get(item.productId) || 0) + item.quantity);
+      }
+    }
+    const currentStock = myStock.map(x => ({
+      productId: x.productId,
+      productName: x.product?.name || 'Unknown',
+      unit: x.product?.unit || '',
+      inHand: x.quantity,
+      soldThisMonth: soldThisMonthByProduct.get(x.productId) || 0,
+      level: x.quantity < SALESMAN_LOW_STOCK_THRESHOLD ? 'low' : 'good',
+    }));
+
+    // Collections due — customers this salesman created, still owing money.
+    const myCustomers = await prisma.customer.findMany({ where: { createdBy: userId, currentBalance: { gt: 0 } } });
+    const collectionsTotal = myCustomers.reduce((s, c) => s + c.currentBalance, 0);
+    const paymentsToCollect = [];
+    for (const c of myCustomers) {
+      const oldestUnpaidSale = await prisma.sale.findFirst({
+        where: { customerId: c.id, balanceDue: { gt: 0 } },
+        orderBy: { saleDate: 'asc' },
+      });
+      const refDate = oldestUnpaidSale?.dueDate || oldestUnpaidSale?.saleDate || c.updatedAt;
+      const daysOverdue = Math.floor((now - new Date(refDate)) / (1000 * 60 * 60 * 24));
+      paymentsToCollect.push({ customerId: c.id, name: c.name, amount: c.currentBalance, daysOverdue });
+    }
+    paymentsToCollect.sort((a, b) => b.daysOverdue - a.daysOverdue);
+    const overdue30Plus = paymentsToCollect.filter(p => p.daysOverdue >= 30).reduce((s, p) => s + p.amount, 0);
+
+    // Today's visits — reflects actual check-ins (there's no separate
+    // "planned route" feature yet to show upcoming/pending stops). visitDate
+    // is the date-only, indexed field used for this everywhere else in the
+    // app (see /api/gps/live-tracking) — checkInTime is a precise timestamp.
+    const todaysVisits = await prisma.customerVisit.findMany({
+      where: { userId, visitDate: { gte: todayStart, lt: tomorrowStart } },
+      include: { customer: { select: { id: true, name: true, address: true } } },
+      orderBy: { checkInTime: 'asc' },
+    });
+
+    const recentOrders = await prisma.order.findMany({
+      where: { salesmanId: userId },
+      include: { items: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    });
+
+    const [attendanceRecords, dealerVisitsCount, expenditures, dealerApps] = await Promise.all([
+      prisma.attendance.findMany({ where: { userId, date: { gte: startOfMonth } } }),
+      prisma.customerVisit.count({ where: { userId, visitDate: { gte: startOfMonth } } }),
+      prisma.expenditure.findMany({ where: { userId, date: { gte: startOfMonth } } }),
+      prisma.dealerApplication.findMany({ where: { userId, createdAt: { gte: startOfMonth } } }),
+    ]);
+
+    res.json({
+      target,
+      monthAchieved: monthTotal,
+      daysLeftInMonth: Math.max(0, daysInMonth - dayOfMonth),
+      todaySales: { amount: todayTotal, orderCount: todaySales.length, vsDailyAvgPct },
+      collectionsDue: { total: collectionsTotal, overdue30Plus, customerCount: myCustomers.length },
+      stockWithMe: { value: stockValue, lowStockCount, totalUnits: stockUnits, productCount: myStock.length },
+      salesChart: {
+        weeks: salesChartWeeks,
+        neededPerWeek,
+        ordersCount: monthSales.length,
+        avgOrder: monthSales.length ? Math.round(monthTotal / monthSales.length) : 0,
+        bestSeller,
+      },
+      todaysVisits: todaysVisits.map(v => ({
+        id: v.id,
+        customerName: v.customer?.name || v.customerName || 'Unknown',
+        location: v.customer?.address || v.checkInAddress || null,
+        checkInTime: v.checkInTime,
+        checkOutTime: v.checkOutTime,
+        outcome: v.outcome,
+        orderId: v.orderId,
+        amountCollected: v.amountCollected,
+        inProgress: !v.checkOutTime,
+      })),
+      recentOrders: recentOrders.map(o => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        customerName: o.customerName,
+        itemCount: o.items.length,
+        amount: o.finalAmount,
+        status: o.orderStatus,
+      })),
+      paymentsToCollect: paymentsToCollect.slice(0, 5),
+      currentStock,
+      monthSummary: {
+        attendanceDaysPresent: attendanceRecords.filter(a => ['present', 'half_day', 'late'].includes(a.status)).length,
+        attendanceDaysTotal: attendanceRecords.length,
+        dealerVisits: dealerVisitsCount,
+        avgVisitsPerDay: dayOfMonth > 0 ? Math.round((dealerVisitsCount / dayOfMonth) * 10) / 10 : 0,
+        expensesTotal: expenditures.reduce((s, e) => s + e.amount, 0),
+        expensesPendingAmount: expenditures.filter(e => e.status === 'pending').reduce((s, e) => s + e.amount, 0),
+        newDealers: dealerApps.length,
+        newDealersPending: dealerApps.filter(a => a.status === 'pending').length,
+      },
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
