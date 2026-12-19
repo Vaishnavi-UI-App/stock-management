@@ -456,9 +456,52 @@ export interface AdminDashboardSummary {
   topDebtors: { id: string; name: string; phone: string; due: number; lastBillDate: string | null; daysSince: number | null }[];
 }
 
+export interface ManagerDashboardSummary {
+  teamSize: number;
+  onField?: number;
+  pendingApprovalsCount?: number;
+  team?: { target: number | null; achieved: number; pct: number | null; neededPerDay: number | null; daysLeftInMonth: number };
+  todaySales?: { amount: number; orderCount: number; visitsDone: number };
+  attendanceToday?: { present: number; total: number; onLeave: number; absent: number; late: number };
+  clientsOwe?: { total: number; overdue30Plus: number };
+  activeClients?: { total: number; newThisMonth: number; inactive: number };
+  teamPerformance?: {
+    id: string;
+    name: string;
+    attendance: { status: string; checkInTime: string | null };
+    visitsToday: number;
+    monthSales: number;
+    target: number | null;
+    targetPct: number | null;
+    clientsOwe: number;
+  }[];
+  attendanceGrid?: { id: string; name: string; days: (string | null)[] }[];
+  weekDayLabels?: string[];
+  waitingForYou?: { type: 'leave' | 'expense' | 'order'; id: string; userName: string; label: string; detail: string; createdAt: string }[];
+  recentLeaves?: { id: string; userName: string; leaveType: string; status: string; startDate: string; endDate: string; totalDays: number }[];
+  clientsGoingQuiet?: { id: string; name: string; due: number; ownerName: string; daysSinceActivity: number | null }[];
+  monthSummary?: {
+    attendanceRatePct: number;
+    dealerVisits: number;
+    avgVisitsPerPersonPerDay: number;
+    teamExpenses: number;
+    teamExpensesPending: number;
+    collectionsThisMonth: number;
+  };
+}
+
 export const dashboardApi = {
   getSalesmanSummary: () => apiRequest<SalesmanDashboardSummary>('/dashboard/salesman-summary'),
   getAdminSummary: () => apiRequest<AdminDashboardSummary>('/dashboard/admin-summary'),
+  getManagerSummary: () => apiRequest<ManagerDashboardSummary>('/dashboard/manager-summary'),
+};
+
+export const targetApi = {
+  setTarget: (userId: string, monthlyTarget: number | null) =>
+    apiRequest<any>(`/users/${userId}/target`, {
+      method: 'PUT',
+      body: JSON.stringify({ monthlyTarget }),
+    }),
 };
 
 // ==================== PAYMENTS API ====================

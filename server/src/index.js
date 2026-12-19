@@ -2589,6 +2589,258 @@ app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
   }
 });
 
+// Lets a manager set a monthly sales target for one of their own direct
+// reports — a narrower, self-service alternative to the full users.edit
+// permission just for this one field, matching the "Set Targets" action on
+// the manager dashboard. Admins (dataScope 'all') can target anyone.
+app.put('/api/users/:id/target', authMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { monthlyTarget } = req.body;
+
+    const target = await prisma.user.findUnique({ where: { id }, select: { managerId: true } });
+    if (!target) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const isAdmin = req.user.roleRef?.dataScope === 'all';
+    if (!isAdmin && target.managerId !== req.user.id) {
+      return res.status(403).json({ error: "Can only set targets for your own team" });
+    }
+
+    const user = await prisma.user.update({
+      where: { id },
+      data: { monthlyTarget: monthlyTarget === '' || monthlyTarget === null ? null : parseFloat(monthlyTarget) },
+    });
+    res.json(sanitizeUser(user));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// One aggregated call for a manager's ("own_team" Data Scope) dashboard —
+// team target progress, today's sales/attendance/visits, clients the team
+// owes money to, a per-salesman performance table, this week's attendance
+// grid, pending approvals waiting on the manager (leave/expense/order —
+// summarized here, actioned via the existing per-module endpoints), upcoming
+// leaves, clients that have gone quiet, and a month-to-date team summary.
+// "Team" here means the manager's direct reports (User.managerId = me) —
+// not the manager themself, matching the dashboard's per-salesman table.
+app.get('/api/dashboard/manager-summary', authMiddleware, async (req, res) => {
+  try {
+    const managerId = req.user.id;
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const daysInMonth = Math.round((startOfNextMonth - startOfMonth) / (1000 * 60 * 60 * 24));
+    const dayOfMonth = now.getDate();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStart = new Date(todayStr + 'T00:00:00.000Z');
+    const tomorrowStart = new Date(todayStart);
+    tomorrowStart.setUTCDate(tomorrowStart.getUTCDate() + 1);
+    // Start of this week (Monday).
+    const weekDay = now.getDay(); // 0 = Sun
+    const mondayOffset = weekDay === 0 ? -6 : 1 - weekDay;
+    const startOfWeek = new Date(todayStart);
+    startOfWeek.setUTCDate(startOfWeek.getUTCDate() + mondayOffset);
+
+    const team = await prisma.user.findMany({ where: { managerId }, select: { id: true, name: true, monthlyTarget: true, isActive: true } });
+    const teamIds = team.map(t => t.id);
+    const teamSize = team.length;
+
+    if (teamSize === 0) {
+      return res.json({ teamSize: 0 });
+    }
+
+    const [todayAttendance, monthSalesAll, teamCustomers, weekAttendance, pendingLeaves, pendingExpenses, pendingOrders, monthPayments, monthExpenditures] = await Promise.all([
+      prisma.attendance.findMany({ where: { userId: { in: teamIds }, date: { gte: todayStart, lt: tomorrowStart } } }),
+      prisma.sale.findMany({ where: { salesmanId: { in: teamIds }, saleDate: { gte: startOfMonth } } }),
+      prisma.customer.findMany({ where: { createdBy: { in: teamIds } } }),
+      prisma.attendance.findMany({ where: { userId: { in: teamIds }, date: { gte: startOfWeek, lt: tomorrowStart } } }),
+      prisma.leaveRequest.findMany({ where: { userId: { in: teamIds }, status: 'pending' }, include: { user: { select: { name: true } } }, orderBy: { createdAt: 'asc' } }),
+      prisma.expenditure.findMany({ where: { userId: { in: teamIds }, status: 'pending' }, include: { user: { select: { name: true } } }, orderBy: { createdAt: 'asc' } }),
+      prisma.order.findMany({ where: { salesmanId: { in: teamIds }, orderStatus: 'pending' }, include: { salesman: { select: { name: true } } }, orderBy: { createdAt: 'asc' } }),
+      prisma.payment.aggregate({ _sum: { amount: true }, where: { receivedBy: { in: teamIds }, paymentDate: { gte: startOfMonth } } }),
+      prisma.expenditure.findMany({ where: { userId: { in: teamIds }, date: { gte: startOfMonth }, status: { not: 'rejected' } } }),
+    ]);
+
+    const todaySalesAll = monthSalesAll.filter(s => new Date(s.saleDate) >= todayStart);
+    const todayVisits = await prisma.customerVisit.findMany({ where: { userId: { in: teamIds }, visitDate: { gte: todayStart, lt: tomorrowStart } } });
+    const monthVisits = await prisma.customerVisit.count({ where: { userId: { in: teamIds }, visitDate: { gte: startOfMonth } } });
+
+    const teamTarget = team.reduce((s, t) => s + (t.monthlyTarget || 0), 0);
+    const teamMonthSales = monthSalesAll.reduce((s, x) => s + x.finalAmount, 0);
+    const teamTodaySales = todaySalesAll.reduce((s, x) => s + x.finalAmount, 0);
+    const weeksLeft = Math.max(1, Math.ceil((daysInMonth - dayOfMonth) / 7));
+    const neededPerDay = teamTarget ? Math.round(Math.max(0, teamTarget - teamMonthSales) / Math.max(1, daysInMonth - dayOfMonth + 1)) : null;
+
+    const presentIds = new Set(todayAttendance.filter(a => ['present', 'half_day', 'late'].includes(a.status)).map(a => a.userId));
+    const leaveIds = new Set(todayAttendance.filter(a => a.status === 'on_leave').map(a => a.userId));
+    const absentIds = new Set(todayAttendance.filter(a => a.status === 'absent').map(a => a.userId));
+    const lateIds = new Set(todayAttendance.filter(a => a.status === 'late').map(a => a.userId));
+
+    const customersByUser = new Map();
+    for (const c of teamCustomers) {
+      const arr = customersByUser.get(c.createdBy) || [];
+      arr.push(c);
+      customersByUser.set(c.createdBy, arr);
+    }
+
+    const salesByUser = new Map();
+    for (const s of monthSalesAll) {
+      salesByUser.set(s.salesmanId, (salesByUser.get(s.salesmanId) || 0) + s.finalAmount);
+    }
+    const visitsTodayByUser = new Map();
+    for (const v of todayVisits) {
+      visitsTodayByUser.set(v.userId, (visitsTodayByUser.get(v.userId) || 0) + 1);
+    }
+
+    const teamPerformance = team.map(t => {
+      const att = todayAttendance.find(a => a.userId === t.id);
+      const myCustomers = customersByUser.get(t.id) || [];
+      const owed = myCustomers.reduce((s, c) => s + Math.max(0, c.currentBalance), 0);
+      const monthSales = salesByUser.get(t.id) || 0;
+      return {
+        id: t.id,
+        name: t.name,
+        attendance: att ? { status: att.status, checkInTime: att.checkInTime } : { status: 'absent', checkInTime: null },
+        visitsToday: visitsTodayByUser.get(t.id) || 0,
+        monthSales,
+        target: t.monthlyTarget || null,
+        targetPct: t.monthlyTarget ? Math.min(100, Math.round((monthSales / t.monthlyTarget) * 100)) : null,
+        clientsOwe: owed,
+      };
+    });
+
+    // ---- Attendance this week grid ----
+    const weekDays = [];
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(startOfWeek);
+      d.setUTCDate(d.getUTCDate() + i);
+      weekDays.push(d);
+    }
+    const attendanceGrid = team.map(t => ({
+      id: t.id,
+      name: t.name,
+      days: weekDays.map(d => {
+        const rec = weekAttendance.find(a => a.userId === t.id && new Date(a.date).toDateString() === d.toDateString());
+        return rec ? rec.status : null;
+      }),
+    }));
+
+    // ---- Waiting for you (combined pending approvals) ----
+    const waitingForYou = [
+      ...pendingLeaves.map(l => ({
+        type: 'leave', id: l.id, userName: l.user.name,
+        label: `${l.leaveType.charAt(0).toUpperCase() + l.leaveType.slice(1)} leave · ${l.totalDays}d`,
+        detail: `${shortDate(l.startDate)} - ${shortDate(l.endDate)}`, createdAt: l.createdAt,
+      })),
+      ...pendingExpenses.map(e => ({
+        type: 'expense', id: e.id, userName: e.user.name,
+        label: e.description, detail: `₹${e.amount.toLocaleString()}`, createdAt: e.createdAt,
+      })),
+      ...pendingOrders.map(o => ({
+        type: 'order', id: o.id, userName: o.salesman?.name || '-',
+        label: `Order ${o.orderNumber}`, detail: `${o.customerName} · ₹${o.finalAmount.toLocaleString()}`, createdAt: o.createdAt,
+      })),
+    ].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    function shortDate(d) { return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }); }
+
+    // ---- Upcoming/recent leaves (pending + approved, not too old) ----
+    const recentLeaves = await prisma.leaveRequest.findMany({
+      where: { userId: { in: teamIds }, status: { in: ['pending', 'approved'] } },
+      include: { user: { select: { name: true } } },
+      orderBy: { startDate: 'desc' },
+      take: 6,
+    });
+
+    // ---- Clients going quiet (no visit or sale in 30+ days) ----
+    const quietCutoff = new Date(now);
+    quietCutoff.setDate(quietCutoff.getDate() - 30);
+    const clientsGoingQuiet = [];
+    for (const c of teamCustomers.filter(c => c.currentBalance >= 0)) {
+      const [lastSale, lastVisit] = await Promise.all([
+        prisma.sale.findFirst({ where: { customerId: c.id }, orderBy: { saleDate: 'desc' }, select: { saleDate: true } }),
+        prisma.customerVisit.findFirst({ where: { customerId: c.id }, orderBy: { visitDate: 'desc' }, select: { visitDate: true } }),
+      ]);
+      const lastActivity = [lastSale?.saleDate, lastVisit?.visitDate].filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null;
+      if (!lastActivity || new Date(lastActivity) < quietCutoff) {
+        const owner = team.find(t => t.id === c.createdBy);
+        clientsGoingQuiet.push({
+          id: c.id, name: c.name, due: c.currentBalance,
+          ownerName: owner?.name || '-',
+          daysSinceActivity: lastActivity ? Math.floor((now - new Date(lastActivity)) / (1000 * 60 * 60 * 24)) : null,
+        });
+      }
+    }
+    clientsGoingQuiet.sort((a, b) => (b.daysSinceActivity || 999) - (a.daysSinceActivity || 999));
+
+    const monthExpensesTotal = monthExpenditures.reduce((s, e) => s + e.amount, 0);
+    const monthExpensesPending = monthExpenditures.filter(e => e.status === 'pending').reduce((s, e) => s + e.amount, 0);
+
+    // "On the field" = checked into a visit right now and not yet checked out.
+    const onFieldCount = new Set(todayVisits.filter(v => !v.checkOutTime).map(v => v.userId)).size;
+
+    // Overdue 30+ days, across all customers the team owns.
+    let clientsOweOverdue30Plus = 0;
+    for (const c of teamCustomers.filter(c => c.currentBalance > 0)) {
+      const oldestUnpaid = await prisma.sale.findFirst({
+        where: { customerId: c.id, balanceDue: { gt: 0 } },
+        orderBy: { saleDate: 'asc' },
+      });
+      const refDate = oldestUnpaid?.dueDate || oldestUnpaid?.saleDate;
+      if (refDate && Math.floor((now - new Date(refDate)) / (1000 * 60 * 60 * 24)) >= 30) {
+        clientsOweOverdue30Plus += c.currentBalance;
+      }
+    }
+
+    res.json({
+      teamSize,
+      onField: onFieldCount,
+      pendingApprovalsCount: waitingForYou.length,
+      team: {
+        target: teamTarget || null,
+        achieved: teamMonthSales,
+        pct: teamTarget ? Math.min(100, Math.round((teamMonthSales / teamTarget) * 100)) : null,
+        neededPerDay,
+        daysLeftInMonth: Math.max(0, daysInMonth - dayOfMonth),
+      },
+      todaySales: { amount: teamTodaySales, orderCount: todaySalesAll.length, visitsDone: todayVisits.length },
+      attendanceToday: {
+        present: presentIds.size, total: teamSize,
+        onLeave: leaveIds.size, absent: absentIds.size, late: lateIds.size,
+      },
+      clientsOwe: {
+        total: teamCustomers.reduce((s, c) => s + Math.max(0, c.currentBalance), 0),
+        overdue30Plus: clientsOweOverdue30Plus,
+      },
+      activeClients: {
+        total: teamCustomers.filter(c => c.isActive !== false).length,
+        newThisMonth: teamCustomers.filter(c => new Date(c.createdAt) >= startOfMonth).length,
+        inactive: teamCustomers.filter(c => c.isActive === false).length,
+      },
+      teamPerformance,
+      attendanceGrid,
+      weekDayLabels: weekDays.map(d => d.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase()),
+      waitingForYou: waitingForYou.slice(0, 6),
+      recentLeaves: recentLeaves.map(l => ({
+        id: l.id, userName: l.user.name, leaveType: l.leaveType, status: l.status,
+        startDate: l.startDate, endDate: l.endDate, totalDays: l.totalDays,
+      })),
+      clientsGoingQuiet: clientsGoingQuiet.slice(0, 5),
+      monthSummary: {
+        attendanceRatePct: Math.round((weekAttendance.filter(a => ['present', 'half_day', 'late'].includes(a.status)).length / Math.max(1, weekAttendance.length)) * 100),
+        dealerVisits: monthVisits,
+        avgVisitsPerPersonPerDay: dayOfMonth > 0 && teamSize > 0 ? Math.round((monthVisits / teamSize / dayOfMonth) * 10) / 10 : 0,
+        teamExpenses: monthExpensesTotal,
+        teamExpensesPending: monthExpensesPending,
+        collectionsThisMonth: monthPayments._sum.amount || 0,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // ==================== ORDERS ROUTES (Purchase Invoice) ====================
 
 // Get all orders
