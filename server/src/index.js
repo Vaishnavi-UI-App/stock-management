@@ -1568,6 +1568,61 @@ app.post('/api/sales', authMiddleware, async (req, res) => {
 });
 
 // Get sale by ID
+// Product-wise sales totals (quantity + revenue) for a given month or year —
+// lets a salesman see which of their own products move, and an admin/manager
+// see it across everyone, scoped the same way GET /api/sales is. Deliberately
+// not gated behind the 'reports' permission (field staff don't have it) since
+// this is meant to be visible to regular salesmen too, not just admins.
+app.get('/api/reports/product-sales', authMiddleware, async (req, res) => {
+  try {
+    const { year, month, branchId, salesmanId } = req.query;
+    const y = parseInt(year, 10) || new Date().getFullYear();
+    let startDate, endDate;
+    if (month) {
+      const m = parseInt(month, 10) - 1;
+      startDate = new Date(y, m, 1);
+      endDate = new Date(y, m + 1, 1);
+    } else {
+      startDate = new Date(y, 0, 1);
+      endDate = new Date(y + 1, 0, 1);
+    }
+
+    let saleWhere = await applyDataScope({}, req.user, { ownerField: 'salesmanId', branchField: 'branchId' });
+    saleWhere.saleDate = { gte: startDate, lt: endDate };
+    if (branchId && (!saleWhere.branchId || saleWhere.branchId === branchId)) saleWhere.branchId = branchId;
+    if (salesmanId && (!saleWhere.salesmanId || saleWhere.salesmanId === salesmanId || saleWhere.salesmanId?.in?.includes(salesmanId))) {
+      saleWhere.salesmanId = salesmanId;
+    }
+
+    const items = await prisma.saleItem.findMany({
+      where: { sale: saleWhere },
+      select: { productId: true, productName: true, unit: true, quantity: true, total: true },
+    });
+
+    const byProduct = new Map();
+    for (const item of items) {
+      const existing = byProduct.get(item.productId);
+      if (existing) {
+        existing.quantity += item.quantity;
+        existing.revenue += item.total;
+      } else {
+        byProduct.set(item.productId, {
+          productId: item.productId,
+          productName: item.productName,
+          unit: item.unit || null,
+          quantity: item.quantity,
+          revenue: item.total,
+        });
+      }
+    }
+
+    const products = Array.from(byProduct.values()).sort((a, b) => b.quantity - a.quantity);
+    res.json({ year: y, month: month ? parseInt(month, 10) : null, products });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.get('/api/sales/:id', authMiddleware, async (req, res) => {
   try {
     const { id } = req.params;

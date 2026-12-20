@@ -320,6 +320,15 @@ export const salesApi = {
       method: 'PUT',
       body: JSON.stringify({ rejectionReason }),
     }),
+
+  getProductSales: (filters: { year: number; month?: number; branchId?: string; salesmanId?: string }) => {
+    const params = new URLSearchParams();
+    params.append('year', String(filters.year));
+    if (filters.month) params.append('month', String(filters.month));
+    if (filters.branchId) params.append('branchId', filters.branchId);
+    if (filters.salesmanId) params.append('salesmanId', filters.salesmanId);
+    return apiRequest<{ year: number; month: number | null; products: Array<{ productId: string; productName: string; unit: string | null; quantity: number; revenue: number }> }>(`/reports/product-sales?${params.toString()}`);
+  },
 };
 
 // ==================== CUSTOMERS API ====================
