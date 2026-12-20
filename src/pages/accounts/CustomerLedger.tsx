@@ -1284,7 +1284,7 @@ export function CustomerLedger() {
                 <Receipt size={16} />
                 Transaction History
               </h3>
-              <div style={{ maxHeight: '350px', overflowY: 'auto' }}>
+              <div style={{ maxHeight: '350px', overflowY: 'auto', overflowX: 'auto' }}>
                 {transactions.length > 0 ? (
                   <table className="data-table" style={{ fontSize: '13px' }}>
                     <thead>
