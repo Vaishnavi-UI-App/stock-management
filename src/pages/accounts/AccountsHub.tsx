@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Calculator, FileText, BarChart3, CircleDollarSign, Wallet, RotateCcw } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { Accounts } from './Accounts';
@@ -34,7 +35,14 @@ export function AccountsHub() {
     ...(canViewSalesReturns ? [{ key: 'salesReturns' as const, label: 'Sales Returns', icon: RotateCcw }] : []),
   ];
 
-  const [activeTab, setActiveTab] = useState<AccountsTab>(tabs[0]?.key ?? 'accounts');
+  // Lets a link pick a specific starting tab (e.g. the mobile "+" quick-create
+  // menu linking straight to Payment In vs Payment Out) without needing a
+  // dedicated route per tab.
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') as AccountsTab | null;
+  const [activeTab, setActiveTab] = useState<AccountsTab>(
+    (requestedTab && tabs.some(t => t.key === requestedTab)) ? requestedTab : (tabs[0]?.key ?? 'accounts')
+  );
 
   return (
     <div className="stock-page">

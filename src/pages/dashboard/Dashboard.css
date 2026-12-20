@@ -998,6 +998,64 @@
     justify-content: center;
     cursor: pointer;
     box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
+    position: relative;
+    z-index: 2;
+  }
+
+  .ad-fab-wrap {
+    position: relative;
+  }
+
+  .ad-fab-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 184;
+  }
+
+  .ad-fab-menu {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--white);
+    border-radius: 14px;
+    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 190px;
+    z-index: 186;
+  }
+
+  .ad-fab-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: none;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gray-800);
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .ad-fab-menu-item:hover {
+    background: var(--gray-50);
+  }
+
+  .ad-fab-menu-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   .dashboard {

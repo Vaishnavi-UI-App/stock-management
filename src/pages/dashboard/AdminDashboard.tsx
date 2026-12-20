@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   IndianRupee, Wallet, Landmark, PiggyBank, MessageCircle, Search, Bell,
-  Clock, Navigation, Receipt, BarChart3, Plus,
+  Clock, Navigation, Receipt, BarChart3, Plus, ShoppingCart, ShoppingBag,
+  ArrowDownToLine, ArrowUpFromLine,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { dashboardApi, type AdminDashboardSummary } from '../../services/api';
@@ -29,11 +30,23 @@ function sendPaymentReminder(phone: string, name: string, due: number) {
   window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
 }
 
+// Quick-create options for the mobile "+" FAB — same idea as myBillBook's
+// "+" menu: one tap surfaces every record type you might create, regardless
+// of what's already on the sticky bar either side of it.
+const QUICK_CREATE_ITEMS = [
+  { label: 'Sale Invoice', icon: ShoppingCart, path: '/create-bill', color: '#16a34a' },
+  { label: 'Purchase', icon: ShoppingBag, path: '/purchases', color: '#e65100' },
+  { label: 'Payment In', icon: ArrowDownToLine, path: '/accounts?tab=paymentReceived', color: '#2563eb' },
+  { label: 'Payment Out', icon: ArrowUpFromLine, path: '/accounts?tab=paymentOut', color: '#7c3aed' },
+  { label: 'Expense', icon: Receipt, path: '/expenditures', color: '#c62828' },
+];
+
 export function AdminDashboard() {
   const { currentUser } = useStore();
   const navigate = useNavigate();
   const [data, setData] = useState<AdminDashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showQuickCreate, setShowQuickCreate] = useState(false);
 
   useEffect(() => {
     dashboardApi.getAdminSummary()
@@ -316,8 +329,25 @@ export function AdminDashboard() {
 
       {/* Mobile-only sticky action bar — desktop uses the header buttons instead */}
       <div className="ad-mobile-action-bar">
-        <button className="btn btn-secondary" onClick={() => navigate('/accounts')}>↓ Payment in</button>
-        <button className="ad-fab" onClick={() => navigate('/purchases')} title="New Purchase"><Plus size={22} /></button>
+        <button className="btn btn-secondary" onClick={() => navigate('/accounts?tab=paymentReceived')}>↓ Payment in</button>
+        <div className="ad-fab-wrap">
+          {showQuickCreate && (
+            <>
+              <div className="ad-fab-backdrop" onClick={() => setShowQuickCreate(false)} />
+              <div className="ad-fab-menu">
+                {QUICK_CREATE_ITEMS.map(item => (
+                  <button key={item.label} className="ad-fab-menu-item" onClick={() => { setShowQuickCreate(false); navigate(item.path); }}>
+                    <span className="ad-fab-menu-icon" style={{ background: `${item.color}1a`, color: item.color }}><item.icon size={18} /></span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <button className="ad-fab" onClick={() => setShowQuickCreate(v => !v)} title="Quick create">
+            <Plus size={22} style={{ transform: showQuickCreate ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s ease' }} />
+          </button>
+        </div>
         <button className="btn btn-primary sd-new-order" onClick={() => navigate('/create-bill')}>+ Sale Invoice</button>
       </div>
     </div>
