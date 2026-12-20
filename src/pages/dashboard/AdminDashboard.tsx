@@ -178,14 +178,16 @@ export function AdminDashboard() {
                     onClick={() => navigate(card.path)}
                   >
                     {card.dot && <div className="ad-stat-dot" style={{ background: '#ef4444' }} />}
-                    <div
-                      className="stat-card-icon"
-                      style={{ background: card.dark ? 'rgba(255, 255, 255, 0.15)' : card.iconBg, color: card.dark ? '#fff' : card.iconColor }}
-                    >
-                      <Icon size={22} />
+                    <div className="ad-stat-head">
+                      <div
+                        className="stat-card-icon"
+                        style={{ background: card.dark ? 'rgba(255, 255, 255, 0.15)' : card.iconBg, color: card.dark ? '#fff' : card.iconColor }}
+                      >
+                        <Icon size={20} />
+                      </div>
+                      <div className="stat-card-label" style={card.dark ? { color: 'rgba(255,255,255,0.75)' } : undefined}>{card.label}</div>
                     </div>
                     <div className="stat-card-value" style={card.dark ? { color: '#fff' } : undefined}>{card.value}</div>
-                    <div className="stat-card-label" style={card.dark ? { color: 'rgba(255,255,255,0.75)' } : undefined}>{card.label}</div>
                     <div className="sd-stat-caption" style={card.captionColor ? { color: card.captionColor } : undefined}>{card.caption}</div>
                   </button>
                 );

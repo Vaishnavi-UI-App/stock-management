@@ -643,6 +643,27 @@
   font-size: 20px;
 }
 
+/* Card title sits right next to its icon instead of the icon having its own
+   row with a large margin-bottom before the label/value start below it —
+   that gap was the dead space under each icon. */
+.ad-stat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.ad-stat-head .stat-card-icon {
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+.ad-stat-head .stat-card-label {
+  margin-top: 0;
+  font-weight: 600;
+  color: var(--gray-700);
+}
+
 /* Stat card pager — keeps the mobile stats grid to one screenful (4 cards)
    at a time, myBillBook-style, instead of a long scroll of 8 cards. */
 .ad-stat-pager {
