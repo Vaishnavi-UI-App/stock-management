@@ -90,7 +90,7 @@ export function SalesmanDashboard() {
 
       <div className="stats-grid">
         {data.target ? (
-          <div className="stat-card sd-target-card">
+          <button type="button" className="stat-card sd-target-card stat-card-clickable" onClick={() => navigate('/my-sales')}>
             <div className="stat-card-icon" style={{ background: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' }}>
               <Target size={24} />
             </div>
@@ -102,18 +102,18 @@ export function SalesmanDashboard() {
               <div className="sd-progress-fill" style={{ width: `${pctAchieved}%` }} />
             </div>
             <div className="sd-progress-caption">{pctAchieved}% achieved · {data.daysLeftInMonth} days left</div>
-          </div>
+          </button>
         ) : (
-          <div className="stat-card">
+          <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/my-sales')}>
             <div className="stat-card-icon" style={{ background: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' }}>
               <Target size={24} />
             </div>
             <div className="stat-card-value">₹{data.monthAchieved.toLocaleString()}</div>
             <div className="stat-card-label">Sales this month</div>
-          </div>
+          </button>
         )}
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/my-sales')}>
           <div className="stat-card-icon" style={{ background: 'rgba(34, 197, 94, 0.1)', color: '#22c55e' }}>
             <IndianRupee size={24} />
           </div>
@@ -127,9 +127,9 @@ export function SalesmanDashboard() {
             )}
             <div>{data.todaySales.orderCount} order{data.todaySales.orderCount === 1 ? '' : 's'} booked</div>
           </div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/customer-ledger')}>
           <div className="stat-card-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
             <Wallet size={24} />
           </div>
@@ -139,9 +139,9 @@ export function SalesmanDashboard() {
             <div>₹{data.collectionsDue.overdue30Plus.toLocaleString()} overdue 30+ days</div>
             <div>From {data.collectionsDue.customerCount} dealer{data.collectionsDue.customerCount === 1 ? '' : 's'}</div>
           </div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/take-product')}>
           <div className="stat-card-icon" style={{ background: 'rgba(139, 92, 246, 0.1)', color: '#8b5cf6' }}>
             <Package size={24} />
           </div>
@@ -153,7 +153,7 @@ export function SalesmanDashboard() {
             )}
             <div>{data.stockWithMe.totalUnits} units · {data.stockWithMe.productCount} products</div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="dashboard-grid">

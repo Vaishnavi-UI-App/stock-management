@@ -98,7 +98,7 @@ export function AdminDashboard() {
       </div>
 
       <div className="stats-grid">
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/customer-ledger')}>
           <div className="ad-stat-dot" style={{ background: '#ef4444' }} />
           <div className="stat-card-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
             <Wallet size={24} />
@@ -106,9 +106,9 @@ export function AdminDashboard() {
           <div className="stat-card-value">₹{summary.toCollect.toLocaleString()}</div>
           <div className="stat-card-label">To collect</div>
           <div className="sd-stat-caption">{summary.customersOwingCount} customer{summary.customersOwingCount === 1 ? '' : 's'} · ₹{summary.advanceHeld.toLocaleString()} advance held</div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/purchases')}>
           <div className="ad-stat-dot" style={{ background: '#ef4444' }} />
           <div className="stat-card-icon" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b' }}>
             <Landmark size={24} />
@@ -116,18 +116,18 @@ export function AdminDashboard() {
           <div className="stat-card-value">₹{summary.toPay.toLocaleString()}</div>
           <div className="stat-card-label">To pay</div>
           <div className="sd-stat-caption">Unpaid purchase bills{summary.unpaidPurchaseCount ? ` (${summary.unpaidPurchaseCount})` : ''}</div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/accounts')}>
           <div className="stat-card-icon" style={{ background: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' }}>
             <PiggyBank size={24} />
           </div>
           <div className="stat-card-value">₹{summary.netCashPosition.toLocaleString()}</div>
           <div className="stat-card-label">Net cash position (est.)</div>
           <div className="sd-stat-caption">Collections received − supplier payments − expenses</div>
-        </div>
+        </button>
 
-        <div className="stat-card ad-dark-card">
+        <button type="button" className="stat-card ad-dark-card stat-card-clickable" onClick={() => navigate('/accounts')}>
           <div className="stat-card-icon" style={{ background: 'rgba(255, 255, 255, 0.15)', color: '#fff' }}>
             <IndianRupee size={24} />
           </div>
@@ -136,30 +136,30 @@ export function AdminDashboard() {
           <div className="sd-stat-caption" style={{ color: summary.todayCollection > 0 ? '#86efac' : '#fca5a5' }}>
             {summary.todayCollection > 0 ? 'Payments received today' : 'No payments received today yet'}
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="stats-grid">
-        <div className="stat-card ad-secondary-stat">
+        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/all-sales')}>
           <div className="stat-card-label">Sales · {data.monthLabel}</div>
           <div className="stat-card-value">₹{data.monthSalesTotal.toLocaleString()}</div>
           <div className="sd-stat-caption">{data.monthSalesTotal > 0 ? `This month's billing` : 'No invoices yet this month'}</div>
-        </div>
-        <div className="stat-card ad-secondary-stat">
+        </button>
+        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/purchases')}>
           <div className="stat-card-label">Purchases · {data.monthLabel}</div>
           <div className="stat-card-value">₹{data.monthPurchasesTotal.toLocaleString()}</div>
           <div className="sd-stat-caption">From suppliers</div>
-        </div>
-        <div className="stat-card ad-secondary-stat">
+        </button>
+        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/expenditures')}>
           <div className="stat-card-label">Expenses · {data.monthLabel}</div>
           <div className="stat-card-value">₹{data.monthExpensesTotal.toLocaleString()}</div>
           <div className="sd-stat-caption">Staff travel + office</div>
-        </div>
-        <div className="stat-card ad-secondary-stat">
+        </button>
+        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/all-sales')}>
           <div className="stat-card-label">Sales · {data.fyLabel} to date</div>
           <div className="stat-card-value">₹{data.fySalesTotal.toLocaleString()}</div>
           <div className="sd-stat-caption">Since {format(new Date(data.fyStartDate), 'd MMMM yyyy')}</div>
-        </div>
+        </button>
       </div>
 
       <div className="dashboard-grid">

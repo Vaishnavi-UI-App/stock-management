@@ -150,44 +150,44 @@ export function ManagerDashboard() {
 
       <div className="stats-grid">
         {data.team?.target ? (
-          <div className="stat-card sd-target-card">
+          <button type="button" className="stat-card sd-target-card stat-card-clickable" onClick={openTargetsModal}>
             <div className="stat-card-icon" style={{ background: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' }}><Target size={24} /></div>
             <div className="stat-card-label">Team target · {format(new Date(), 'MMMM')}</div>
             <div className="stat-card-value sd-target-value">₹{(data.team.achieved || 0).toLocaleString()} <span className="sd-target-of">/ ₹{data.team.target.toLocaleString()}</span></div>
             <div className="sd-progress-track"><div className="sd-progress-fill" style={{ width: `${data.team.pct}%` }} /></div>
             <div className="sd-progress-caption">{data.team.pct}% · needs ₹{(data.team.neededPerDay || 0).toLocaleString()} a day</div>
-          </div>
+          </button>
         ) : (
-          <div className="stat-card">
+          <button type="button" className="stat-card stat-card-clickable" onClick={openTargetsModal}>
             <div className="stat-card-value">₹{teamMonthSales.toLocaleString()}</div>
             <div className="stat-card-label">Team sales this month</div>
-            <div className="sd-stat-caption">No target set — <button className="sd-link-btn" style={{ display: 'inline', padding: 0 }} onClick={openTargetsModal}>set one</button></div>
-          </div>
+            <div className="sd-stat-caption">No target set — tap to set one</div>
+          </button>
         )}
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/all-sales')}>
           <div className="stat-card-value">₹{(data.todaySales?.amount || 0).toLocaleString()}</div>
           <div className="stat-card-label">Team sales today</div>
           <div className="sd-stat-caption">{data.todaySales?.orderCount || 0} orders · {data.todaySales?.visitsDone || 0} visits done</div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/attendance-management')}>
           <div className="stat-card-value">{data.attendanceToday?.present || 0} / {data.attendanceToday?.total || 0}</div>
           <div className="stat-card-label">Attendance today</div>
           <div className="sd-stat-caption">{data.attendanceToday?.onLeave || 0} on leave · {data.attendanceToday?.absent || 0} absent · {data.attendanceToday?.late || 0} late</div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/customer-ledger')}>
           <div className="stat-card-value">₹{(data.clientsOwe?.total || 0).toLocaleString()}</div>
           <div className="stat-card-label">Team's clients owe</div>
           <div className="sd-stat-caption">₹{(data.clientsOwe?.overdue30Plus || 0).toLocaleString()} overdue 30+ days</div>
-        </div>
+        </button>
 
-        <div className="stat-card">
+        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/customer-ledger')}>
           <div className="stat-card-value">{data.activeClients?.total || 0}</div>
           <div className="stat-card-label">Active clients</div>
           <div className="sd-stat-caption">+{data.activeClients?.newThisMonth || 0} new this month · {data.activeClients?.inactive || 0} inactive</div>
-        </div>
+        </button>
       </div>
 
       <div className="card">
