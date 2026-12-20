@@ -949,6 +949,13 @@
     grid-template-columns: 1fr;
   }
 
+  /* Reserve room for the fixed-position search/bell icons so wrapped date/
+     FY text (e.g. "Sunday, 20 December 2026 · FY 2026-27" on a narrow
+     screen) flows around them instead of running underneath. */
+  .ad-header-text {
+    padding-right: 84px;
+  }
+
   .ad-header-icons {
     display: flex;
     gap: 8px;

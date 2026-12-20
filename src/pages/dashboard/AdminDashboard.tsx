@@ -75,7 +75,7 @@ export function AdminDashboard() {
   return (
     <div className="dashboard">
       <div className="page-header ad-header">
-        <div>
+        <div className="ad-header-text">
           <p className="ad-date">{format(new Date(), 'EEEE, dd MMMM yyyy')} · {data.fyLabel}</p>
           <h1>{getGreeting()}, {currentUser?.name}</h1>
           {outOfStockBits && <p className="ad-subtitle">{outOfStockBits}</p>}
