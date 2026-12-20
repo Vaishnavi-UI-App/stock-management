@@ -288,6 +288,14 @@ body {
   border-radius: var(--radius-lg);
   padding: 20px;
   box-shadow: var(--shadow);
+}
+
+/* .stat-card is also reused (unrelated) by the dashboards' own stat tiles
+   (Dashboard.css), which stack label/value/caption as plain blocks — so the
+   icon+content row layout below is scoped to only the Customer Ledger/
+   Payment Received variant that actually has a .stat-icon child, instead of
+   forcing flex-row on every .stat-card everywhere. */
+.stat-card:has(> .stat-icon) {
   display: flex;
   align-items: center;
   gap: 14px;

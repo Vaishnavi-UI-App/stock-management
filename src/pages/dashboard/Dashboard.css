@@ -643,6 +643,60 @@
   font-size: 20px;
 }
 
+/* Stat card pager — keeps the mobile stats grid to one screenful (4 cards)
+   at a time, myBillBook-style, instead of a long scroll of 8 cards. */
+.ad-stat-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: -8px 0 24px;
+}
+
+.ad-pager-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #fff;
+  color: var(--gray-600);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ad-pager-btn:hover:not(:disabled) {
+  background: var(--gray-50);
+  color: var(--gray-900);
+}
+
+.ad-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ad-pager-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ad-pager-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gray-300, #d1d5db);
+  transition: all 0.2s ease;
+}
+
+.ad-pager-dot.active {
+  width: 18px;
+  border-radius: 4px;
+  background: #16a34a;
+}
+
 .ad-bar-amount {
   font-size: 11px;
   font-weight: 700;

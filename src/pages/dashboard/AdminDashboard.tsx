@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   IndianRupee, Wallet, Landmark, PiggyBank, MessageCircle, Search, Bell,
   Clock, Navigation, Receipt, BarChart3, Plus, ShoppingCart, ShoppingBag,
-  ArrowDownToLine, ArrowUpFromLine,
+  ArrowDownToLine, ArrowUpFromLine, TrendingUp, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { dashboardApi, type AdminDashboardSummary } from '../../services/api';
@@ -47,6 +47,7 @@ export function AdminDashboard() {
   const [data, setData] = useState<AdminDashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [showQuickCreate, setShowQuickCreate] = useState(false);
+  const [statPage, setStatPage] = useState(0);
 
   useEffect(() => {
     dashboardApi.getAdminSummary()
@@ -110,70 +111,117 @@ export function AdminDashboard() {
         </button>
       </div>
 
-      <div className="stats-grid">
-        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/customer-ledger')}>
-          <div className="ad-stat-dot" style={{ background: '#ef4444' }} />
-          <div className="stat-card-icon" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
-            <Wallet size={24} />
-          </div>
-          <div className="stat-card-value">₹{summary.toCollect.toLocaleString()}</div>
-          <div className="stat-card-label">To collect</div>
-          <div className="sd-stat-caption">{summary.customersOwingCount} customer{summary.customersOwingCount === 1 ? '' : 's'} · ₹{summary.advanceHeld.toLocaleString()} advance held</div>
-        </button>
+      {(() => {
+        const statCards: Array<{
+          key: string; path: string; icon: typeof Wallet; value: string; label: string; caption: string;
+          dot?: boolean; dark?: boolean; iconBg?: string; iconColor?: string; captionColor?: string;
+        }> = [
+          {
+            key: 'collect', path: '/customer-ledger', icon: Wallet,
+            value: `₹${summary.toCollect.toLocaleString()}`, label: 'To collect',
+            caption: summary.customersOwingCount > 0 ? `${summary.customersOwingCount} customer${summary.customersOwingCount === 1 ? '' : 's'}` : 'All settled',
+            dot: true, iconBg: 'rgba(239, 68, 68, 0.1)', iconColor: '#ef4444',
+          },
+          {
+            key: 'pay', path: '/purchases', icon: Landmark,
+            value: `₹${summary.toPay.toLocaleString()}`, label: 'To pay',
+            caption: summary.unpaidPurchaseCount ? `${summary.unpaidPurchaseCount} bill${summary.unpaidPurchaseCount === 1 ? '' : 's'}` : 'No dues',
+            dot: true, iconBg: 'rgba(245, 158, 11, 0.1)', iconColor: '#f59e0b',
+          },
+          {
+            key: 'cash', path: '/accounts', icon: PiggyBank,
+            value: `₹${summary.netCashPosition.toLocaleString()}`, label: 'Net cash',
+            caption: 'Est. position', iconBg: 'rgba(37, 99, 235, 0.1)', iconColor: '#2563eb',
+          },
+          {
+            key: 'today', path: '/accounts', icon: IndianRupee,
+            value: `₹${summary.todayCollection.toLocaleString()}`, label: "Today's collection",
+            caption: summary.todayCollection > 0 ? 'Received today' : 'Nothing yet', dark: true,
+            captionColor: summary.todayCollection > 0 ? '#86efac' : '#fca5a5',
+          },
+          {
+            key: 'salesMonth', path: '/all-sales', icon: ShoppingCart,
+            value: `₹${data.monthSalesTotal.toLocaleString()}`, label: `Sales · ${data.monthLabel}`,
+            caption: data.monthSalesTotal > 0 ? 'This month' : 'No sales yet',
+            iconBg: 'rgba(37, 99, 235, 0.1)', iconColor: '#2563eb',
+          },
+          {
+            key: 'purchaseMonth', path: '/purchases', icon: ShoppingBag,
+            value: `₹${data.monthPurchasesTotal.toLocaleString()}`, label: `Purchases · ${data.monthLabel}`,
+            caption: 'From suppliers', iconBg: 'rgba(230, 81, 0, 0.1)', iconColor: '#e65100',
+          },
+          {
+            key: 'expenseMonth', path: '/expenditures', icon: Receipt,
+            value: `₹${data.monthExpensesTotal.toLocaleString()}`, label: `Expenses · ${data.monthLabel}`,
+            caption: 'Staff & office', iconBg: 'rgba(198, 40, 40, 0.1)', iconColor: '#c62828',
+          },
+          {
+            key: 'salesFY', path: '/all-sales', icon: TrendingUp,
+            value: `₹${data.fySalesTotal.toLocaleString()}`, label: `Sales · ${data.fyLabel}`,
+            caption: 'Year to date', iconBg: 'rgba(124, 58, 237, 0.1)', iconColor: '#7c3aed',
+          },
+        ];
+        const pageCount = Math.ceil(statCards.length / 4);
+        const page = Math.min(statPage, pageCount - 1);
+        const visible = statCards.slice(page * 4, page * 4 + 4);
 
-        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/purchases')}>
-          <div className="ad-stat-dot" style={{ background: '#ef4444' }} />
-          <div className="stat-card-icon" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b' }}>
-            <Landmark size={24} />
-          </div>
-          <div className="stat-card-value">₹{summary.toPay.toLocaleString()}</div>
-          <div className="stat-card-label">To pay</div>
-          <div className="sd-stat-caption">Unpaid purchase bills{summary.unpaidPurchaseCount ? ` (${summary.unpaidPurchaseCount})` : ''}</div>
-        </button>
+        return (
+          <>
+            <div className="stats-grid">
+              {visible.map(card => {
+                const Icon = card.icon;
+                return (
+                  <button
+                    key={card.key}
+                    type="button"
+                    className={`stat-card stat-card-clickable${card.dark ? ' ad-dark-card' : ''}`}
+                    onClick={() => navigate(card.path)}
+                  >
+                    {card.dot && <div className="ad-stat-dot" style={{ background: '#ef4444' }} />}
+                    <div
+                      className="stat-card-icon"
+                      style={{ background: card.dark ? 'rgba(255, 255, 255, 0.15)' : card.iconBg, color: card.dark ? '#fff' : card.iconColor }}
+                    >
+                      <Icon size={22} />
+                    </div>
+                    <div className="stat-card-value" style={card.dark ? { color: '#fff' } : undefined}>{card.value}</div>
+                    <div className="stat-card-label" style={card.dark ? { color: 'rgba(255,255,255,0.75)' } : undefined}>{card.label}</div>
+                    <div className="sd-stat-caption" style={card.captionColor ? { color: card.captionColor } : undefined}>{card.caption}</div>
+                  </button>
+                );
+              })}
+            </div>
 
-        <button type="button" className="stat-card stat-card-clickable" onClick={() => navigate('/accounts')}>
-          <div className="stat-card-icon" style={{ background: 'rgba(37, 99, 235, 0.1)', color: '#2563eb' }}>
-            <PiggyBank size={24} />
-          </div>
-          <div className="stat-card-value">₹{summary.netCashPosition.toLocaleString()}</div>
-          <div className="stat-card-label">Net cash position (est.)</div>
-          <div className="sd-stat-caption">Collections received − supplier payments − expenses</div>
-        </button>
-
-        <button type="button" className="stat-card ad-dark-card stat-card-clickable" onClick={() => navigate('/accounts')}>
-          <div className="stat-card-icon" style={{ background: 'rgba(255, 255, 255, 0.15)', color: '#fff' }}>
-            <IndianRupee size={24} />
-          </div>
-          <div className="stat-card-value" style={{ color: '#fff' }}>₹{summary.todayCollection.toLocaleString()}</div>
-          <div className="stat-card-label" style={{ color: 'rgba(255,255,255,0.75)' }}>Today's collection</div>
-          <div className="sd-stat-caption" style={{ color: summary.todayCollection > 0 ? '#86efac' : '#fca5a5' }}>
-            {summary.todayCollection > 0 ? 'Payments received today' : 'No payments received today yet'}
-          </div>
-        </button>
-      </div>
-
-      <div className="stats-grid">
-        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/all-sales')}>
-          <div className="stat-card-label">Sales · {data.monthLabel}</div>
-          <div className="stat-card-value">₹{data.monthSalesTotal.toLocaleString()}</div>
-          <div className="sd-stat-caption">{data.monthSalesTotal > 0 ? `This month's billing` : 'No invoices yet this month'}</div>
-        </button>
-        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/purchases')}>
-          <div className="stat-card-label">Purchases · {data.monthLabel}</div>
-          <div className="stat-card-value">₹{data.monthPurchasesTotal.toLocaleString()}</div>
-          <div className="sd-stat-caption">From suppliers</div>
-        </button>
-        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/expenditures')}>
-          <div className="stat-card-label">Expenses · {data.monthLabel}</div>
-          <div className="stat-card-value">₹{data.monthExpensesTotal.toLocaleString()}</div>
-          <div className="sd-stat-caption">Staff travel + office</div>
-        </button>
-        <button type="button" className="stat-card ad-secondary-stat stat-card-clickable" onClick={() => navigate('/all-sales')}>
-          <div className="stat-card-label">Sales · {data.fyLabel} to date</div>
-          <div className="stat-card-value">₹{data.fySalesTotal.toLocaleString()}</div>
-          <div className="sd-stat-caption">Since {format(new Date(data.fyStartDate), 'd MMMM yyyy')}</div>
-        </button>
-      </div>
+            {pageCount > 1 && (
+              <div className="ad-stat-pager">
+                <button
+                  type="button"
+                  className="ad-pager-btn"
+                  disabled={page === 0}
+                  onClick={() => setStatPage(p => Math.max(0, p - 1))}
+                  aria-label="Previous cards"
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <div className="ad-pager-dots">
+                  {Array.from({ length: pageCount }).map((_, i) => (
+                    <span key={i} className={`ad-pager-dot${i === page ? ' active' : ''}`} />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="ad-pager-btn"
+                  disabled={page === pageCount - 1}
+                  onClick={() => setStatPage(p => Math.min(pageCount - 1, p + 1))}
+                  aria-label="More cards"
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       <div className="dashboard-grid">
         <div className="card sd-chart-card">
