@@ -43,13 +43,14 @@ export function ProductsHub() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e5e7eb', marginBottom: '24px' }}>
+      <div className="hub-tab-bar">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
           return (
             <button
               key={tab.key}
+              className="hub-tab-btn"
               onClick={() => setActiveTab(tab.key)}
               style={{
                 display: 'flex',

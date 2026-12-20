@@ -3,6 +3,36 @@
   margin: 0 auto;
 }
 
+/* Shared tab bar for "hub" pages (Products, Attendance Mgmt, Accounts,
+   Orders, Settings) that fold several tabs into one page. On a narrow
+   screen, a plain flex row with no overflow handling just lets later tabs
+   run off the edge of the viewport — unreachable, not just visually tight.
+   This makes the row scroll horizontally instead, same contained-overflow
+   fix as the dashboard tables. */
+.hub-tab-bar {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid #e5e7eb;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.hub-tab-bar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.hub-tab-bar::-webkit-scrollbar-thumb {
+  background: var(--gray-300);
+  border-radius: 10px;
+}
+
+.hub-tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .page-header {
   display: flex;
   align-items: center;

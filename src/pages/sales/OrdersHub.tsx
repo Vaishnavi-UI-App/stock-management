@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore';
 import { MyOrders } from './MyOrders';
 import { Orders } from '../orders/Orders';
 import './Sales.css';
+import '../stock/Stock.css';
 
 type OrdersTab = 'myOrders' | 'orders';
 
@@ -33,13 +34,14 @@ export function OrdersHub() {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', borderBottom: '2px solid #e5e7eb', marginBottom: '24px' }}>
+      <div className="hub-tab-bar">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
           return (
             <button
               key={tab.key}
+              className="hub-tab-btn"
               onClick={() => setActiveTab(tab.key)}
               style={{
                 display: 'flex',
