@@ -1095,50 +1095,86 @@
     z-index: 184;
   }
 
-  .ad-fab-menu {
-    position: absolute;
-    bottom: 56px;
-    left: 50%;
-    transform: translateX(-50%);
+  /* Quick-create sheet — a bottom sheet (not a small anchored dropdown)
+     since it now holds multiple labelled sections of icon tiles,
+     myBillBook-style, instead of a short flat list. */
+  .ad-fab-sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
     background: var(--white);
-    border-radius: 14px;
+    border-radius: 20px 20px 0 0;
     box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.15);
-    padding: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 190px;
+    padding: 20px 16px 76px;
+    max-height: 75vh;
+    overflow-y: auto;
     z-index: 186;
   }
 
-  .ad-fab-menu-item {
+  .ad-fab-section + .ad-fab-section {
+    margin-top: 20px;
+  }
+
+  .ad-fab-section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--gray-500);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 12px;
+  }
+
+  .ad-fab-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 8px;
+  }
+
+  .ad-fab-grid-item {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 8px;
     background: none;
     border: none;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--gray-800);
     cursor: pointer;
-    white-space: nowrap;
-    text-align: left;
+    padding: 0;
   }
 
-  .ad-fab-menu-item:hover {
-    background: var(--gray-50);
-  }
-
-  .ad-fab-menu-icon {
-    width: 32px;
-    height: 32px;
+  .ad-fab-grid-icon {
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+  }
+
+  .ad-fab-grid-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--gray-700);
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .ad-fab-sheet-close {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: var(--gray-50);
+    color: var(--gray-600);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
   }
 
   .dashboard {

@@ -1,13 +1,18 @@
-/* Tax Invoice / Purchase Invoice — green professional design */
+/* Tax Invoice / Purchase Invoice — classic plain-ledger design (thin black
+   grid lines, sharp corners, no colored fills), matching the simpler
+   reference format the business asked to match more closely. Brand green is
+   kept only on the company name itself; every structural box/border/table is
+   neutral black-on-white like a traditional GST tax invoice. */
 .tax-invoice {
-  --g: #2E7D32;
-  --g2: #1F5E24;
-  --tint: #F1F8F2;
-  --tint2: #E3F1E5;
-  --line: #CFE2D2;
+  --g: #1d2420;
+  --g2: #1d2420;
+  --tint: #ffffff;
+  --tint2: #f2f2f2;
+  --line: #2a2a2a;
   --ink: #1d2420;
   --mute: #5f6b63;
   --due: #C0392B;
+  --brand: #2E7D32;
 
   width: 190mm;
   max-width: 190mm;
@@ -22,7 +27,6 @@
   flex-direction: column;
   gap: 9px;
   border: 1.5px solid #2a2a2a;
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.15);
 }
 
 .tax-invoice * {
@@ -61,7 +65,7 @@
   margin: 0 0 3px;
   font-size: 18px;
   letter-spacing: .3px;
-  color: var(--g2);
+  color: var(--brand);
 }
 
 .tax-invoice .inv-co-text p {
@@ -109,7 +113,7 @@
 
 .tax-invoice .inv-kv {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--tint);
   padding: 6px 10px;
   display: grid;
@@ -133,7 +137,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr 1.05fr;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -188,7 +192,7 @@
 /* ---------- Items table ---------- */
 .tax-invoice .inv-items-wrap {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -237,7 +241,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 8px 10px;
   background: var(--tint);
 }
@@ -270,7 +274,7 @@
 
 .tax-invoice .inv-sum {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -336,7 +340,7 @@
 
 .tax-invoice .inv-box {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   padding: 9px 11px;
 }
 

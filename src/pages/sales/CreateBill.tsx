@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Package, Search, Plus, Minus, Trash2, Printer, Clock, Send, MapPin, Download, Share2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Package, Search, Plus, Minus, Trash2, Printer, Clock, Send, MapPin, Download, Share2, Zap } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { useStore } from '../../store/useStore';
@@ -19,9 +20,17 @@ export function CreateBill() {
     getProductById
   } = useStore();
 
+  // Counter Sale — a quick walk-in cash sale with no customer/dispatch
+  // paperwork, reached from the "+" menu's "Counter Sale" item
+  // (/create-bill?mode=counter). Same Sale creation flow underneath, just a
+  // lighter-weight form: customer name is pre-filled and the normally-
+  // required phone/GSTIN/delivery fields aren't asked for.
+  const [searchParams] = useSearchParams();
+  const isCounterMode = searchParams.get('mode') === 'counter';
+
   const [searchTerm, setSearchTerm] = useState('');
   const [cart, setCart] = useState<SaleItem[]>([]);
-  const [customerName, setCustomerName] = useState('');
+  const [customerName, setCustomerName] = useState(isCounterMode ? 'Counter Sale' : '');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -189,29 +198,31 @@ export function CreateBill() {
       return;
     }
 
-    if (!customerPhone.trim()) {
-      alert('Please enter customer phone number');
-      return;
-    }
+    if (!isCounterMode) {
+      if (!customerPhone.trim()) {
+        alert('Please enter customer phone number');
+        return;
+      }
 
-    if (!modeOfPayment.trim()) {
-      alert('Please enter mode/terms of payment');
-      return;
-    }
+      if (!modeOfPayment.trim()) {
+        alert('Please enter mode/terms of payment');
+        return;
+      }
 
-    if (!destination.trim()) {
-      alert('Please enter destination');
-      return;
-    }
+      if (!destination.trim()) {
+        alert('Please enter destination');
+        return;
+      }
 
-    if (!vehicleNo.trim()) {
-      alert('Please enter vehicle number');
-      return;
-    }
+      if (!vehicleNo.trim()) {
+        alert('Please enter vehicle number');
+        return;
+      }
 
-    if (!customerGSTIN.trim()) {
-      alert('Please enter customer GSTIN');
-      return;
+      if (!customerGSTIN.trim()) {
+        alert('Please enter customer GSTIN');
+        return;
+      }
     }
 
     if (cart.length === 0) {
@@ -490,10 +501,16 @@ export function CreateBill() {
     <div className="sales-page">
       <div className="page-header">
         <div>
-          <h1>Create Bill</h1>
-          <p>Create new invoice for customers</p>
+          <h1>{isCounterMode ? 'Counter Sale' : 'Create Bill'}</h1>
+          <p>{isCounterMode ? 'Quick walk-in cash sale — no customer details needed' : 'Create new invoice for customers'}</p>
         </div>
       </div>
+      {isCounterMode && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 8, marginBottom: 16, color: '#9a3412', fontSize: 13, fontWeight: 600 }}>
+          <Zap size={16} />
+          Counter Sale mode — customer phone, GSTIN and delivery details are skipped
+        </div>
+      )}
 
       <div className="bill-container">
         <div className="bill-products">
@@ -646,75 +663,79 @@ export function CreateBill() {
                 </ul>
               )}
             </div>
-            <div className="form-group">
-              <label className="form-label">Phone *</label>
-              <input
-                type="tel"
-                className="form-input"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="Customer phone"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Email (Optional)</label>
-              <input
-                type="email"
-                className="form-input"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                placeholder="Customer email"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Address (Optional)</label>
-              <textarea
-                className="form-input"
-                value={customerAddress}
-                onChange={(e) => setCustomerAddress(e.target.value)}
-                placeholder="Customer address"
-                rows={2}
-              />
-            </div>
-            <div className="form-group" style={{ position: 'relative' }}>
-              <label className="form-label">GSTIN *</label>
-              <input
-                type="text"
-                className="form-input"
-                value={customerGSTIN}
-                onChange={(e) => {
-                  setCustomerGSTIN(e.target.value);
-                  runCustomerSearch(e.target.value, 'gstin');
-                }}
-                onFocus={() => runCustomerSearch(customerGSTIN, 'gstin')}
-                onBlur={() => setTimeout(() => setSuggestionField(f => (f === 'gstin' ? null : f)), 150)}
-                placeholder="Customer GSTIN"
-                autoComplete="off"
-              />
-              {suggestionField === 'gstin' && customerSuggestions.length > 0 && (
-                <ul style={{
-                  position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
-                  background: '#fff', border: '1px solid #d1d5db', borderRadius: 6,
-                  margin: 0, padding: 0, listStyle: 'none', maxHeight: 220, overflowY: 'auto',
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                }}>
-                  {customerSuggestions.map(c => (
-                    <li
-                      key={c.id}
-                      onMouseDown={(e) => { e.preventDefault(); selectCustomerSuggestion(c); }}
-                      style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid #f0f0f0', fontSize: 13 }}
-                      onMouseEnter={e => (e.currentTarget.style.background = '#f3f4f6')}
-                      onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
-                    >
-                      <div style={{ fontWeight: 600 }}>{c.name}</div>
-                      <div style={{ fontSize: 12, color: '#666' }}>
-                        {c.phone}{c.gstin ? ` • GSTIN ${c.gstin}` : ''}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {!isCounterMode && (
+              <>
+                <div className="form-group">
+                  <label className="form-label">Phone *</label>
+                  <input
+                    type="tel"
+                    className="form-input"
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="Customer phone"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Email (Optional)</label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="Customer email"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Address (Optional)</label>
+                  <textarea
+                    className="form-input"
+                    value={customerAddress}
+                    onChange={(e) => setCustomerAddress(e.target.value)}
+                    placeholder="Customer address"
+                    rows={2}
+                  />
+                </div>
+                <div className="form-group" style={{ position: 'relative' }}>
+                  <label className="form-label">GSTIN *</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={customerGSTIN}
+                    onChange={(e) => {
+                      setCustomerGSTIN(e.target.value);
+                      runCustomerSearch(e.target.value, 'gstin');
+                    }}
+                    onFocus={() => runCustomerSearch(customerGSTIN, 'gstin')}
+                    onBlur={() => setTimeout(() => setSuggestionField(f => (f === 'gstin' ? null : f)), 150)}
+                    placeholder="Customer GSTIN"
+                    autoComplete="off"
+                  />
+                  {suggestionField === 'gstin' && customerSuggestions.length > 0 && (
+                    <ul style={{
+                      position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20,
+                      background: '#fff', border: '1px solid #d1d5db', borderRadius: 6,
+                      margin: 0, padding: 0, listStyle: 'none', maxHeight: 220, overflowY: 'auto',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                    }}>
+                      {customerSuggestions.map(c => (
+                        <li
+                          key={c.id}
+                          onMouseDown={(e) => { e.preventDefault(); selectCustomerSuggestion(c); }}
+                          style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: '1px solid #f0f0f0', fontSize: 13 }}
+                          onMouseEnter={e => (e.currentTarget.style.background = '#f3f4f6')}
+                          onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
+                        >
+                          <div style={{ fontWeight: 600 }}>{c.name}</div>
+                          <div style={{ fontSize: 12, color: '#666' }}>
+                            {c.phone}{c.gstin ? ` • GSTIN ${c.gstin}` : ''}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </>
+            )}
             <div className="form-row" style={{ display: 'flex', gap: '12px' }}>
               <div className="form-group" style={{ flex: 1 }}>
                 <label className="form-label">CGST Rate (%)</label>
@@ -791,49 +812,52 @@ export function CreateBill() {
               Total GST: {cgstRate + sgstRate}% (CGST {cgstRate}% + SGST {sgstRate}%)
             </div>
 
-            {/* Delivery Details Section */}
-            <div style={{ marginTop: '16px', padding: '12px', background: '#f8f9fa', borderRadius: '8px', border: '1px solid #e9ecef' }}>
-              <h4 style={{ fontSize: '14px', fontWeight: '600', marginBottom: '12px', color: '#495057' }}>Delivery Details</h4>
+            {/* Delivery Details Section — not relevant for a quick counter/
+                walk-in cash sale, so skipped entirely in that mode. */}
+            {!isCounterMode && (
+              <div style={{ marginTop: '16px', padding: '12px', background: '#f8f9fa', borderRadius: '8px', border: '1px solid #e9ecef' }}>
+                <h4 style={{ fontSize: '14px', fontWeight: '600', marginBottom: '12px', color: '#495057' }}>Delivery Details</h4>
 
-              <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="form-group" style={{ marginBottom: '8px' }}>
-                  <label className="form-label" style={{ fontSize: '12px' }}>Mode/Terms of Payment *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={modeOfPayment}
-                    onChange={(e) => setModeOfPayment(e.target.value)}
-                    placeholder=""
-                    style={{ padding: '6px 10px', fontSize: '13px' }}
-                  />
+                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label className="form-label" style={{ fontSize: '12px' }}>Mode/Terms of Payment *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={modeOfPayment}
+                      onChange={(e) => setModeOfPayment(e.target.value)}
+                      placeholder=""
+                      style={{ padding: '6px 10px', fontSize: '13px' }}
+                    />
+                  </div>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label className="form-label" style={{ fontSize: '12px' }}>Destination *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={destination}
+                      onChange={(e) => setDestination(e.target.value)}
+                      placeholder=""
+                      style={{ padding: '6px 10px', fontSize: '13px' }}
+                    />
+                  </div>
                 </div>
-                <div className="form-group" style={{ marginBottom: '8px' }}>
-                  <label className="form-label" style={{ fontSize: '12px' }}>Destination *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={destination}
-                    onChange={(e) => setDestination(e.target.value)}
-                    placeholder=""
-                    style={{ padding: '6px 10px', fontSize: '13px' }}
-                  />
+
+                <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="form-group" style={{ marginBottom: '8px' }}>
+                    <label className="form-label" style={{ fontSize: '12px' }}>Vehicle No. *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      value={vehicleNo}
+                      onChange={(e) => setVehicleNo(e.target.value)}
+                      placeholder=""
+                      style={{ padding: '6px 10px', fontSize: '13px' }}
+                    />
+                  </div>
                 </div>
               </div>
-
-              <div className="form-row" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div className="form-group" style={{ marginBottom: '8px' }}>
-                  <label className="form-label" style={{ fontSize: '12px' }}>Vehicle No. *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={vehicleNo}
-                    onChange={(e) => setVehicleNo(e.target.value)}
-                    placeholder=""
-                    style={{ padding: '6px 10px', fontSize: '13px' }}
-                  />
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="cart-items">
@@ -956,7 +980,7 @@ export function CreateBill() {
           <button
             className="btn btn-success btn-block btn-lg"
             onClick={handleCreateBill}
-            disabled={cart.length === 0 || !customerName.trim() || !customerPhone.trim() || !customerGSTIN.trim() || !modeOfPayment.trim() || !destination.trim() || !vehicleNo.trim() || (paymentMethod === 'check' && !checkPhotoName)}
+            disabled={cart.length === 0 || !customerName.trim() || (!isCounterMode && (!customerPhone.trim() || !customerGSTIN.trim() || !modeOfPayment.trim() || !destination.trim() || !vehicleNo.trim())) || (paymentMethod === 'check' && !checkPhotoName)}
           >
             <Send size={20} />
             Submit for Approval

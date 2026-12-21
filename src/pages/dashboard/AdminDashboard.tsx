@@ -4,6 +4,7 @@ import {
   IndianRupee, Wallet, Landmark, PiggyBank, MessageCircle, Search, Bell,
   Clock, Navigation, Receipt, BarChart3, Plus, ShoppingCart, ShoppingBag,
   ArrowDownToLine, ArrowUpFromLine, TrendingUp, ChevronLeft, ChevronRight,
+  FileText, RotateCcw, ClipboardList, Zap, X,
 } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { dashboardApi, type AdminDashboardSummary } from '../../services/api';
@@ -30,15 +31,31 @@ function sendPaymentReminder(phone: string, name: string, due: number) {
   window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`, '_blank');
 }
 
-// Quick-create options for the mobile "+" FAB — same idea as myBillBook's
-// "+" menu: one tap surfaces every record type you might create, regardless
-// of what's already on the sticky bar either side of it.
-const QUICK_CREATE_ITEMS = [
-  { label: 'Sale Invoice', icon: ShoppingCart, path: '/create-bill', color: '#16a34a' },
-  { label: 'Purchase', icon: ShoppingBag, path: '/purchases', color: '#e65100' },
-  { label: 'Payment In', icon: ArrowDownToLine, path: '/accounts?tab=paymentReceived', color: '#2563eb' },
-  { label: 'Payment Out', icon: ArrowUpFromLine, path: '/accounts?tab=paymentOut', color: '#7c3aed' },
-  { label: 'Expense', icon: Receipt, path: '/expenditures', color: '#c62828' },
+// Quick-create menu for the mobile "+" FAB — myBillBook-style two-section
+// grid. Only includes document types that already work end-to-end in this
+// app (every path below lands on a real, functioning page) — Quotation/
+// Estimate reuses the existing Order flow (My Orders already is a draft
+// sales doc that gets approved into a real Sale), and Sales Return doubles
+// as "Credit Note" since that's exactly what it already does.
+const QUICK_CREATE_SECTIONS: { title: string; items: { label: string; icon: typeof ShoppingCart; path: string; color: string }[] }[] = [
+  {
+    title: 'Sales Transactions',
+    items: [
+      { label: 'Bill / Invoice', icon: FileText, path: '/create-bill', color: '#16a34a' },
+      { label: 'Received Payment', icon: ArrowDownToLine, path: '/accounts?tab=paymentReceived', color: '#2563eb' },
+      { label: 'Credit Note / Return', icon: RotateCcw, path: '/accounts?tab=salesReturns', color: '#dc2626' },
+      { label: 'Quotation / Estimate', icon: ClipboardList, path: '/my-orders', color: '#7c3aed' },
+      { label: 'Counter Sale', icon: Zap, path: '/create-bill?mode=counter', color: '#f59e0b' },
+    ],
+  },
+  {
+    title: 'Purchase Transactions',
+    items: [
+      { label: 'Purchase', icon: ShoppingBag, path: '/purchases', color: '#e65100' },
+      { label: 'Payment Out', icon: ArrowUpFromLine, path: '/accounts?tab=paymentOut', color: '#7c3aed' },
+      { label: 'Expense', icon: Receipt, path: '/expenditures', color: '#c62828' },
+    ],
+  },
 ];
 
 export function AdminDashboard() {
@@ -384,13 +401,23 @@ export function AdminDashboard() {
           {showQuickCreate && (
             <>
               <div className="ad-fab-backdrop" onClick={() => setShowQuickCreate(false)} />
-              <div className="ad-fab-menu">
-                {QUICK_CREATE_ITEMS.map(item => (
-                  <button key={item.label} className="ad-fab-menu-item" onClick={() => { setShowQuickCreate(false); navigate(item.path); }}>
-                    <span className="ad-fab-menu-icon" style={{ background: `${item.color}1a`, color: item.color }}><item.icon size={18} /></span>
-                    {item.label}
-                  </button>
+              <div className="ad-fab-sheet">
+                {QUICK_CREATE_SECTIONS.map(section => (
+                  <div key={section.title} className="ad-fab-section">
+                    <div className="ad-fab-section-title">{section.title}</div>
+                    <div className="ad-fab-grid">
+                      {section.items.map(item => (
+                        <button key={item.label} className="ad-fab-grid-item" onClick={() => { setShowQuickCreate(false); navigate(item.path); }}>
+                          <span className="ad-fab-grid-icon" style={{ background: `${item.color}1a`, color: item.color }}><item.icon size={20} /></span>
+                          <span className="ad-fab-grid-label">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
+                <button className="ad-fab-sheet-close" onClick={() => setShowQuickCreate(false)} aria-label="Close">
+                  <X size={18} />
+                </button>
               </div>
             </>
           )}
