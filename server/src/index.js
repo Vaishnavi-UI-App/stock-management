@@ -2500,6 +2500,7 @@ app.get('/api/dashboard/salesman-summary', authMiddleware, async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('GET /api/dashboard/salesman-summary failed:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -2648,6 +2649,7 @@ app.get('/api/dashboard/admin-summary', authMiddleware, async (req, res) => {
       topDebtors: topDebtorsWithLastBill,
     });
   } catch (error) {
+    console.error('GET /api/dashboard/admin-summary failed:', error);
     res.status(500).json({ error: error.message });
   }
 });
@@ -2900,6 +2902,7 @@ app.get('/api/dashboard/manager-summary', authMiddleware, async (req, res) => {
       },
     });
   } catch (error) {
+    console.error('GET /api/dashboard/manager-summary failed:', error);
     res.status(500).json({ error: error.message });
   }
 });
