@@ -41,8 +41,12 @@ export function AllSales() {
   };
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBranch, setSelectedBranch] = useState<string>('');
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  // Defaults to "All" rather than the current calendar month — defaulting to
+  // the current month silently showed "0 sales" (and a misleadingly empty
+  // list) for any business whose most recent sale wasn't this month, which
+  // read as "my sales data is gone" rather than "this month has no sales".
+  const [selectedMonth, setSelectedMonth] = useState<number | 'all'>('all');
+  const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
   const [selectedSale, setSelectedSale] = useState<string | null>(null);
   const [printSale, setPrintSale] = useState<Sale | null>(null);
   const billRef = useRef<HTMLDivElement>(null);
@@ -54,11 +58,12 @@ export function AllSales() {
   // Filter sales
   const filteredSales = sales.filter(sale => {
     const saleDate = new Date(sale.saleDate);
-    const matchesMonth = saleDate.getMonth() === selectedMonth && saleDate.getFullYear() === selectedYear;
+    const matchesMonth = selectedMonth === 'all' || saleDate.getMonth() === selectedMonth;
+    const matchesYear = selectedYear === 'all' || saleDate.getFullYear() === selectedYear;
     const matchesBranch = branchFilter ? sale.branchId === branchFilter : true;
     const matchesSearch = sale.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           sale.billNumber.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesMonth && matchesBranch && matchesSearch;
+    return matchesMonth && matchesYear && matchesBranch && matchesSearch;
   }).sort((a, b) => new Date(b.saleDate).getTime() - new Date(a.saleDate).getTime());
 
   // Calculate stats
@@ -245,9 +250,10 @@ export function AllSales() {
         <select
           className="form-select"
           value={selectedMonth}
-          onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
+          onChange={(e) => setSelectedMonth(e.target.value === 'all' ? 'all' : parseInt(e.target.value))}
           style={{ maxWidth: '150px' }}
         >
+          <option value="all">All Months</option>
           {months.map((month, index) => (
             <option key={index} value={index}>{month}</option>
           ))}
@@ -255,9 +261,10 @@ export function AllSales() {
         <select
           className="form-select"
           value={selectedYear}
-          onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+          onChange={(e) => setSelectedYear(e.target.value === 'all' ? 'all' : parseInt(e.target.value))}
           style={{ maxWidth: '100px' }}
         >
+          <option value="all">All Years</option>
           {years.map(year => (
             <option key={year} value={year}>{year}</option>
           ))}
