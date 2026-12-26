@@ -6,7 +6,14 @@
 // sets the right cache headers (immutable hashed assets, no-cache
 // index.html), so this SW no longer duplicates that — it exists only so the
 // app stays installable as a PWA.
-const CACHE_NAME = 'dynamiccrop-v2';
+//
+// v3: bumping this string is the only way to make an already-installed
+// worker notice anything changed (byte-for-byte identical files never
+// trigger a browser update check) — a mobile PWA was still stuck on an old
+// worker long after v2 shipped, since in-app refresh doesn't force that
+// check. main.tsx now also calls registration.update() proactively and
+// reloads on controllerchange, so this shouldn't need a manual bump again.
+const CACHE_NAME = 'dynamiccrop-v3';
 
 // Activate - drop every cache left by older versions of this worker.
 self.addEventListener('install', () => {
