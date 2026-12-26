@@ -37,26 +37,34 @@ function sendPaymentReminder(phone: string, name: string, due: number) {
 // Estimate reuses the existing Order flow (My Orders already is a draft
 // sales doc that gets approved into a real Sale), and Sales Return doubles
 // as "Credit Note" since that's exactly what it already does.
-const QUICK_CREATE_SECTIONS: { title: string; items: { label: string; icon: typeof ShoppingCart; path: string; color: string }[] }[] = [
-  {
-    title: 'Sales Transactions',
-    items: [
-      { label: 'Bill / Invoice', icon: FileText, path: '/create-bill', color: '#16a34a' },
-      { label: 'Received Payment', icon: ArrowDownToLine, path: '/accounts?tab=paymentReceived', color: '#2563eb' },
-      { label: 'Credit Note / Return', icon: RotateCcw, path: '/accounts?tab=salesReturns', color: '#dc2626' },
-      { label: 'Quotation / Estimate', icon: ClipboardList, path: '/my-orders', color: '#7c3aed' },
-      { label: 'Counter Sale', icon: Zap, path: '/create-bill?mode=counter', color: '#f59e0b' },
-    ],
-  },
-  {
-    title: 'Purchase Transactions',
-    items: [
-      { label: 'Purchase', icon: ShoppingBag, path: '/purchases', color: '#e65100' },
-      { label: 'Payment Out', icon: ArrowUpFromLine, path: '/accounts?tab=paymentOut', color: '#7c3aed' },
-      { label: 'Expense', icon: Receipt, path: '/expenditures', color: '#c62828' },
-    ],
-  },
-];
+//
+// "Bill / Invoice" routes differently by role: Create Bill only lists
+// products from the CURRENT USER's own carried salesman stock (field staff
+// physically carry stock to sell), so it shows "No products available" for
+// an Administrator/Manager who doesn't carry any. My Orders lists the full
+// product catalog instead, so that's the one that actually works for them.
+function getQuickCreateSections(isFieldStaff: boolean): { title: string; items: { label: string; icon: typeof ShoppingCart; path: string; color: string }[] }[] {
+  return [
+    {
+      title: 'Sales Transactions',
+      items: [
+        { label: 'Bill / Invoice', icon: FileText, path: isFieldStaff ? '/create-bill' : '/my-orders', color: '#16a34a' },
+        { label: 'Received Payment', icon: ArrowDownToLine, path: '/accounts?tab=paymentReceived', color: '#2563eb' },
+        { label: 'Credit Note / Return', icon: RotateCcw, path: '/accounts?tab=salesReturns', color: '#dc2626' },
+        { label: 'Quotation / Estimate', icon: ClipboardList, path: '/my-orders', color: '#7c3aed' },
+        { label: 'Counter Sale', icon: Zap, path: '/create-bill?mode=counter', color: '#f59e0b' },
+      ],
+    },
+    {
+      title: 'Purchase Transactions',
+      items: [
+        { label: 'Purchase', icon: ShoppingBag, path: '/purchases', color: '#e65100' },
+        { label: 'Payment Out', icon: ArrowUpFromLine, path: '/accounts?tab=paymentOut', color: '#7c3aed' },
+        { label: 'Expense', icon: Receipt, path: '/expenditures', color: '#c62828' },
+      ],
+    },
+  ];
+}
 
 export function AdminDashboard() {
   const { currentUser } = useStore();
@@ -402,7 +410,7 @@ export function AdminDashboard() {
             <>
               <div className="ad-fab-backdrop" onClick={() => setShowQuickCreate(false)} />
               <div className="ad-fab-sheet">
-                {QUICK_CREATE_SECTIONS.map(section => (
+                {getQuickCreateSections(!!currentUser?.isFieldStaff).map(section => (
                   <div key={section.title} className="ad-fab-section">
                     <div className="ad-fab-section-title">{section.title}</div>
                     <div className="ad-fab-grid">
