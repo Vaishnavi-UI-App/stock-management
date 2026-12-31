@@ -73,6 +73,12 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [showQuickCreate, setShowQuickCreate] = useState(false);
   const [statPage, setStatPage] = useState(0);
+  // Create Bill only lists products from the viewer's own carried salesman
+  // stock, so every "new sale invoice" entry point routes non-field-staff
+  // (Administrator/Manager) to My Orders instead — same reasoning as the
+  // "+" menu's Bill/Invoice item.
+  const isFieldStaff = !!currentUser?.isFieldStaff;
+  const newSaleInvoicePath = isFieldStaff ? '/create-bill' : '/my-orders';
 
   useEffect(() => {
     dashboardApi.getAdminSummary()
@@ -113,7 +119,7 @@ export function AdminDashboard() {
         <div className="sd-header-actions ad-desktop-actions">
           <button className="btn btn-secondary" onClick={() => navigate('/accounts')}>Payment in</button>
           <button className="btn btn-secondary" onClick={() => navigate('/purchases')}>+ Purchase</button>
-          <button className="btn btn-primary sd-new-order" onClick={() => navigate('/create-bill')}>+ Sale Invoice</button>
+          <button className="btn btn-primary sd-new-order" onClick={() => navigate(newSaleInvoicePath)}>+ Sale Invoice</button>
         </div>
       </div>
 
@@ -410,7 +416,7 @@ export function AdminDashboard() {
             <>
               <div className="ad-fab-backdrop" onClick={() => setShowQuickCreate(false)} />
               <div className="ad-fab-sheet">
-                {getQuickCreateSections(!!currentUser?.isFieldStaff).map(section => (
+                {getQuickCreateSections(isFieldStaff).map(section => (
                   <div key={section.title} className="ad-fab-section">
                     <div className="ad-fab-section-title">{section.title}</div>
                     <div className="ad-fab-grid">
@@ -433,7 +439,7 @@ export function AdminDashboard() {
             <Plus size={22} style={{ transform: showQuickCreate ? 'rotate(45deg)' : 'none', transition: 'transform 0.2s ease' }} />
           </button>
         </div>
-        <button className="btn btn-primary sd-new-order" onClick={() => navigate('/create-bill')}>+ Sale Invoice</button>
+        <button className="btn btn-primary sd-new-order" onClick={() => navigate(newSaleInvoicePath)}>+ Sale Invoice</button>
       </div>
     </div>
   );
