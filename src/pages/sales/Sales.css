@@ -499,6 +499,13 @@
 
   .bill-summary {
     position: static;
+    /* Customer details + totals live in .bill-summary, product search/list
+       in .bill-products — .bill-products renders first in the DOM (it gets
+       the wide desktop column), but once this collapses to one column on
+       mobile that put the product list above the customer form. Visually
+       move the summary first so customer details come before product
+       selection, without touching the desktop column layout. */
+    order: -1;
   }
 }
 
