@@ -4,3 +4,4 @@ dist
 .env
 nul
 server
+db-backups
